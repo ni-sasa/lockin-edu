@@ -153,7 +153,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold text-navyDark mb-1.5 uppercase tracking-wider">Buat Password</label>
-          <input type="password" id="regPassword" placeholder="Minimal 4 karakter" minlength="4" required class="w-full bg-creamWhite border border-slateSubtle rounded-xl px-4 py-3 text-sm text-navyDark font-semibold focus:outline-none focus:ring-2 focus:ring-bbtBlue transition">
+          <input type="password" id="regPassword" placeholder="Minimal 6 karakter" minlength="6" required class="w-full bg-creamWhite border border-slateSubtle rounded-xl px-4 py-3 text-sm text-navyDark font-semibold focus:outline-none focus:ring-2 focus:ring-bbtBlue transition">
         </div>
         <button type="submit" id="btnRegSubmit" class="w-full bg-bbtTeal hover:bg-bbtTealDark py-3.5 rounded-xl font-extrabold text-sm text-white transition active:scale-95 flex items-center justify-center gap-2 mt-2 cursor-pointer">
           <span>Lanjut Isi Target Kampus</span>
@@ -703,6 +703,33 @@
 
     localStorage.removeItem("lockin_all_users");
 
+    // Token sesi dari server (menggantikan password yang dulu dicek di browser)
+    let authToken = null;
+    try { authToken = localStorage.getItem("lockin_token") || null; } catch (e) {}
+
+    function setAuthToken(t) {
+      authToken = t || null;
+      try {
+        if (t) localStorage.setItem("lockin_token", t);
+        else localStorage.removeItem("lockin_token");
+      } catch (e) {}
+    }
+
+    // Semua permintaan ke server lewat sini (POST, token otomatis ikut)
+    async function api(action, params = {}) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ action: action, token: authToken }, params))
+      });
+      const data = await res.json();
+      if (data && data.status === 'unauthorized') {
+        logout();
+        showAuthAlert("Sesi login berakhir. Silakan login lagi.", "error");
+      }
+      return data;
+    }
+
     let currentUser = null;
     let pendingRegisterUser = null;
     let historyResults = [];
@@ -838,11 +865,12 @@
         historyResults = [];
       }
 
-      if (currentUser && currentUser.email && currentUser.isLoggedIn === true) {
+      if (currentUser && currentUser.email && currentUser.isLoggedIn === true && authToken) {
         showDashboard();
       } else {
         currentUser = null;
         localStorage.removeItem("lockin_user");
+        setAuthToken(null);
         showAuthForm();
       }
     });
@@ -850,9 +878,7 @@
     async function syncHistoryFromSheets() {
       if (!currentUser || !currentUser.email) return;
       try {
-        const queryUser = encodeURIComponent(currentUser.email || currentUser.userId);
-        const res = await fetch(`${GAS_API_URL}?action=getHistory&userId=${queryUser}`);
-        const data = await res.json();
+        const data = await api('getHistory');
         if (data.status === 'success' && Array.isArray(data.history)) {
           data.history.forEach(remoteItem => {
             const remoteSubtesNorm = String(remoteItem.subtes || "").trim().toLowerCase();
@@ -912,12 +938,9 @@
       if (box) box.classList.add('hidden');
     }
 
-    async function syncUserToGoogleSheets(userData) {
-      const payload = {
-        action: 'registerUser',
-        userId: userData.userId,
-        email: userData.email || '',
-        password: userData.password || '',
+    // Simpan perubahan profil (hanya untuk akun yang sudah login; password tidak ikut dikirim)
+    async function syncProfileToServer(userData) {
+      return api('updateProfile', {
         nama: userData.nama || '',
         kelas: userData.kelas || '',
         asalSekolah: userData.asalSekolah || '',
@@ -925,16 +948,7 @@
         jurusan1: userData.jurusan1 || '',
         univ2: userData.univ2 || '',
         jurusan2: userData.jurusan2 || ''
-      };
-
-      try {
-        await fetch(GAS_API_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-      } catch (err) {}
+      });
     }
 
     function showAuthForm() {
@@ -1009,10 +1023,11 @@
       currentUser.jurusan2 = document.getElementById('editJurusan2').value;
 
       localStorage.setItem("lockin_user", JSON.stringify(currentUser));
-      syncUserToGoogleSheets(currentUser);
       showDashboard();
       openProfileModal();
-      alert("Profil berhasil diperbarui!");
+      syncProfileToServer(currentUser)
+        .then(r => alert(r && r.status === 'ok' ? "Profil berhasil diperbarui!" : "Profil tersimpan di perangkat, tapi gagal disimpan ke server."))
+        .catch(() => alert("Profil tersimpan di perangkat, tapi gagal disimpan ke server."));
     }
 
     function switchAuthTab(tab) {
@@ -1044,21 +1059,24 @@
       btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> <span>Memeriksa akun di database...</span>`;
 
       try {
-        const res = await fetch(`${GAS_API_URL}?action=checkUser&email=${encodeURIComponent(inputEmail)}`);
-        const data = await res.json();
+        // Password dicek di server; password tidak pernah dikirim balik ke browser
+        const data = await api('login', { email: inputEmail, password: inputPassword });
+        document.getElementById('loginPassword').value = "";
 
-        if (data.status !== 'found' || !data.user) {
-          showAuthAlert("Email ini belum terdaftar di database! Silakan klik tab 'Daftar Akun' terlebih dahulu.", "error");
+        if (data.status === 'locked') {
+          showAuthAlert("Terlalu banyak percobaan gagal. Coba lagi dalam 15 menit.", "error");
           return;
         }
 
-        if (String(data.user.password) !== String(inputPassword)) {
-          showAuthAlert("Password salah! Pastikan password kamu sesuai saat mendaftar.", "error");
+        if (data.status !== 'ok' || !data.user || !data.token) {
+          showAuthAlert("Email atau password salah. Jika belum punya akun, klik tab 'Daftar Akun'.", "error");
           return;
         }
+
+        setAuthToken(data.token);
 
         if (!data.user.asalSekolah || !data.user.univ1) {
-          pendingRegisterUser = data.user;
+          pendingRegisterUser = data.user; // akun lama dengan profil belum lengkap (tanpa password)
           showProfileForm();
           return;
         }
@@ -1066,7 +1084,6 @@
         data.user.isLoggedIn = true;
         currentUser = data.user;
         localStorage.setItem("lockin_user", JSON.stringify(currentUser));
-        document.getElementById('loginPassword').value = "";
         showDashboard();
       } catch (err) {
         showAuthAlert("Gagal terhubung ke Google Sheets. Pastikan Code.gs sudah di-deploy ulang (New version).", "error");
@@ -1090,10 +1107,14 @@
       btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> <span>Memeriksa ketersediaan email...</span>`;
 
       try {
-        const res = await fetch(`${GAS_API_URL}?action=checkUser&email=${encodeURIComponent(regEmail)}`);
-        const data = await res.json();
+        const data = await api('emailAvailable', { email: regEmail });
 
-        if (data.status === 'found') {
+        if (data.status !== 'success') {
+          showAuthAlert(data.message || "Email tidak valid.", "error");
+          return;
+        }
+
+        if (!data.available) {
           showAuthAlert("Email ini sudah terdaftar! Silakan pindah ke tab 'Login' dan masukkan password kamu.", "error");
           return;
         }
@@ -1139,17 +1160,39 @@
       pendingRegisterUser.jurusan1 = document.getElementById('profJurusan1').value.trim();
       pendingRegisterUser.univ2 = document.getElementById('profUniv2').value.trim();
       pendingRegisterUser.jurusan2 = document.getElementById('profJurusan2').value.trim();
-      pendingRegisterUser.isLoggedIn = true;
+      try {
+        let data;
+        if (pendingRegisterUser.password) {
+          // Akun baru: dibuat di server (tidak menimpa akun yang sudah ada)
+          data = await api('register', pendingRegisterUser);
+          if (data.status === 'exists') {
+            alert("Email ini sudah terdaftar. Silakan login.");
+            pendingRegisterUser = null;
+            showAuthForm();
+            switchAuthTab('login');
+            return;
+          }
+          if (data.status === 'ok' && data.token) setAuthToken(data.token);
+        } else {
+          // Akun lama yang profilnya belum lengkap (sudah login, tidak ada password di browser)
+          data = await syncProfileToServer(pendingRegisterUser);
+        }
 
-      await syncUserToGoogleSheets(pendingRegisterUser);
+        if (data.status !== 'ok' || !data.user) {
+          alert(data.message || "Gagal menyimpan akun. Coba lagi.");
+          return;
+        }
 
-      currentUser = pendingRegisterUser;
-      pendingRegisterUser = null;
-      localStorage.setItem("lockin_user", JSON.stringify(currentUser));
-
-      btn.disabled = false;
-      btn.innerHTML = oriHTML;
-      showDashboard();
+        currentUser = Object.assign({}, data.user, { isLoggedIn: true });
+        pendingRegisterUser = null;
+        localStorage.setItem("lockin_user", JSON.stringify(currentUser));
+        showDashboard();
+      } catch (err) {
+        alert("Gagal terhubung ke server. Periksa koneksi lalu coba lagi.");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = oriHTML;
+      }
     }
 
     function showProfileForm() {
@@ -1285,8 +1328,7 @@
       document.getElementById('pptSubBabView').classList.remove('hidden');
 
       try {
-        const response = await fetch(`${GAS_API_URL}?action=getMateri&subtes=${encodeURIComponent(subtesNama)}`);
-        const result = await response.json();
+        const result = await api('getMateri', { subtes: subtesNama });
 
         box.innerHTML = "";
         if (result.status === 'success' && result.materi.length > 0) {
@@ -1369,8 +1411,7 @@
 
       let sessions = [];
       try {
-        const res = await fetch(`${GAS_API_URL}?action=getLiveSesi`);
-        const result = await res.json();
+        const result = await api('getLiveSesi');
         if (result.status === 'success' && result.sessions && result.sessions.length > 0) {
           sessions = result.sessions;
         } else {
@@ -1538,8 +1579,7 @@
 
         try {
           const queryParam = resolvePackQuery(subtes);
-          const response = await fetch(`${GAS_API_URL}?action=getSoal&subtes=${encodeURIComponent(queryParam)}`);
-          const result = await response.json();
+          const result = await api('getSoal', { subtes: queryParam });
 
           if (result.status === 'success' && result.soal.length > 0) {
             currentSoalList = result.soal;
@@ -1753,33 +1793,70 @@
       }, 1000);
     }
 
+    let isSubmittingQuiz = false;
+
     async function submitQuiz() {
+      if (isSubmittingQuiz) return;
+      isSubmittingQuiz = true;
       clearInterval(timerInterval);
-      localStorage.removeItem("lockin_active_quiz");
-      
-      let benar = 0;
+
       const subtesNama = document.getElementById('quizSubtes').innerText;
-
-      currentSoalList.forEach((q, idx) => {
-        const userAns = userAnswers[idx] || "-";
-        if (userAns === q.kunci) benar++;
-      });
-
-      const totalSoal = currentSoalList.length;
-      const score = Math.round((benar / totalSoal) * 100);
-      const activeUserId = currentUser ? (currentUser.email || currentUser.userId) : "GUEST";
 
       const endTime = new Date();
       const startTime = quizStartTime || new Date(endTime.getTime() - (activeQuizDurasi * 60 * 1000));
       const diffSeconds = Math.floor((endTime - startTime) / 1000);
       const durasiMenitStr = `${Math.floor(diffSeconds / 60)}m ${diffSeconds % 60}s`;
-
       const timeFormatOpts = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
       const startTimeStr = startTime.toLocaleTimeString('id-ID', timeFormatOpts);
       const endTimeStr = endTime.toLocaleTimeString('id-ID', timeFormatOpts);
-      const dateStr = endTime.toLocaleDateString('id-ID');
 
-      const newRecord = { 
+      // Kirim jawaban saja ({ idSoal: "A" }); server yang menilai dan mengembalikan kunci + pembahasan
+      const answersById = {};
+      currentSoalList.forEach((q, idx) => {
+        if (userAnswers[idx] !== undefined) answersById[q.id] = userAnswers[idx];
+      });
+
+      let result;
+      try {
+        result = await api('submitTest', {
+          pack: resolvePackQuery(subtesNama),
+          kategori: 'Latihan',
+          subtes: subtesNama,
+          answers: answersById,
+          waktuPengerjaan: durasiMenitStr,
+          waktuMulai: startTimeStr,
+          waktuSelesai: endTimeStr,
+          durasiDetik: diffSeconds
+        });
+      } catch (err) {
+        result = null;
+      }
+
+      if (!result || result.status !== 'saved') {
+        isSubmittingQuiz = false;
+        if (!result || result.status !== 'unauthorized') {
+          alert("Gagal mengirim jawaban ke server. Jawabanmu masih tersimpan di perangkat. Periksa koneksi lalu tekan tombol Kumpulkan lagi.");
+        }
+        return;
+      }
+
+      localStorage.removeItem("lockin_active_quiz");
+
+      // Gabungkan kunci + pembahasan dari server ke daftar soal untuk mode review
+      const reviewById = {};
+      (result.review || []).forEach(r => { reviewById[r.id] = r; });
+      currentSoalList = currentSoalList.map(q => Object.assign({}, q, {
+        kunci: reviewById[q.id] ? reviewById[q.id].kunci : "",
+        pembahasan: reviewById[q.id] ? reviewById[q.id].pembahasan : "Pembahasan belum tersedia."
+      }));
+
+      const benar = result.benar;
+      const totalSoal = result.total;
+      const score = result.skor;
+      const dateStr = endTime.toLocaleDateString('id-ID');
+      const activeUserId = currentUser ? (currentUser.email || currentUser.userId) : "GUEST";
+
+      const newRecord = {
         userId: activeUserId,
         subtes: subtesNama, 
         skor: score, 
@@ -1810,27 +1887,7 @@
 
       showReviewMode(subtesNama, currentSoalList, userAnswers, score, benar, totalSoal);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-
-      try {
-        fetch(GAS_API_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'submitTest',
-            userId: activeUserId,
-            kategori: 'Latihan',
-            subtes: subtesNama,
-            skor: score,
-            jumlahBenar: benar,
-            totalSoal: totalSoal,
-            waktuPengerjaan: durasiMenitStr,
-            waktuMulai: startTimeStr,
-            waktuSelesai: endTimeStr,
-            durasiDetik: diffSeconds
-          })
-        });
-      } catch (err) {}
+      isSubmittingQuiz = false;
     }
 
     async function reviewPastAnswers(subtes) {
@@ -1845,8 +1902,7 @@
 
       try {
         const queryParam = resolvePackQuery(subtes);
-        const res = await fetch(`${GAS_API_URL}?action=getSoal&subtes=${encodeURIComponent(queryParam)}`);
-        const data = await res.json();
+        const data = await api('getReview', { pack: queryParam, subtes: subtes });
         if (data.status === 'success' && data.soal && data.soal.length > 0) {
           const skor = pastRecord ? pastRecord.skor : 0;
           const benar = pastRecord ? pastRecord.benar : 0;
@@ -2042,6 +2098,7 @@
       clearInterval(timerInterval);
       localStorage.removeItem("lockin_active_quiz");
       localStorage.removeItem("lockin_user");
+      setAuthToken(null);
       currentUser = null;
       pendingRegisterUser = null;
       document.getElementById('loginEmail').value = "";
