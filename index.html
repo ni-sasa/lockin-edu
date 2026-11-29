@@ -417,10 +417,11 @@
                 <span class="px-3 py-1 rounded-full bg-bbtTealLight text-teal-800 font-bold text-[10px] uppercase tracking-wider mb-1 inline-block">Diagnostic Test</span>
                 <h4 class="font-extrabold text-navyDark text-lg">Asesmen Awal (70 Soal)</h4>
                 <p class="text-xs text-slateText font-medium">10 soal per subtes untuk memetakan kemampuan awal (Minggu 1).</p>
+                <div id="jadwalAsm" class="mt-2"></div>
               </div>
               <button type="button" onclick="openPreQuizModal('Asesmen Awal', 70, 90)" class="w-full sm:w-auto bg-bbtTeal hover:bg-bbtTealDark px-6 py-3 rounded-xl text-xs font-extrabold text-white transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
-                <span>Pilih Asesmen</span>
-                <i class="fa-solid fa-play text-[10px]"></i>
+                <span id="labelAsm">Pilih Asesmen</span>
+                <i id="ikonAsm" class="fa-solid fa-play text-[10px]"></i>
               </button>
             </div>
           </div>
@@ -431,10 +432,11 @@
                 <span class="px-3 py-1 rounded-full bg-bbtGoldLight text-amber-800 font-bold text-[10px] uppercase tracking-wider mb-1 inline-block">Full Simulation</span>
                 <h4 class="font-extrabold text-navyDark text-lg">Tryout Penuh UTBK 2027 (160 Soal)</h4>
                 <p class="text-xs text-slateText font-medium">Simulasi 7 Subtes dengan durasi resmi 195 Menit (Minggu 7).</p>
+                <div id="jadwalTo" class="mt-2"></div>
               </div>
               <button type="button" onclick="openPreQuizModal('Tryout Penuh', 160, 195)" class="w-full sm:w-auto bg-bbtGold hover:bg-bbtGoldDark px-6 py-3 rounded-xl text-xs font-extrabold text-navyDark transition active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
-                <span>Pilih Tryout</span>
-                <i class="fa-solid fa-bolt text-[10px]"></i>
+                <span id="labelTo">Pilih Tryout</span>
+                <i id="ikonTo" class="fa-solid fa-bolt text-[10px]"></i>
               </button>
             </div>
           </div>
@@ -1355,6 +1357,7 @@
       renderLiveSessions();
       renderHistory();
       syncHistoryFromSheets();
+      loadJadwal();
       checkActiveSessionOnLoad();
     }
 
@@ -1396,6 +1399,7 @@
                 <span class="flex items-center gap-1">${dots}</span>
                 <span>${doneCount === 0 ? `${st.drillPacks.length} paket latihan` : `${doneCount}/${st.drillPacks.length} paket selesai`}</span>
                 ${doneCount > 0 ? `<span class="text-[11px] font-extrabold text-amber-800 bg-bbtGoldLight border border-bbtGold/40 px-2 py-0.5 rounded-md">Terbaik ${best}</span>` : ''}
+                ${st.drillPacks.every(dp => jadwalInfo(dp.packId).state !== 'terbuka') ? jadwalChip(st.drillPacks[0].packId) : ''}
               </span>
             </span>
             <i class="fa-solid fa-chevron-right text-slateText text-xs shrink-0"></i>
@@ -1422,6 +1426,8 @@
 
       subtes.drillPacks.forEach(dp => {
         const done = findUserAttempt(dp.judul);
+        const terkunci = jadwalInfo(dp.packId).state !== 'terbuka';
+        const chip = jadwalChip(dp.packId);
         const badgeHTML = done
           ? `<span class="text-[11px] font-extrabold text-teal-800 bg-bbtTealLight px-2.5 py-1 rounded-lg mb-1.5 inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i> Selesai • Skor ${done.skor}</span>`
           : `<span class="text-[11px] font-bold text-slateText bg-slateLight px-2.5 py-1 rounded-lg mb-1.5 inline-block">Belum dikerjakan</span>`;
@@ -1433,9 +1439,10 @@
             ${badgeHTML}
             <h4 class="font-extrabold text-navyDark text-sm leading-snug">${escapeHtml(dp.judul)}</h4>
             <p class="text-xs text-slateText font-semibold mt-1"><i class="fa-regular fa-clipboard mr-1"></i>${dp.soalCount} soal <span class="mx-1">•</span> <i class="fa-regular fa-clock mr-1"></i>${dp.durasi} menit</p>
+            ${chip ? `<div class="mt-2">${chip}</div>` : ''}
           </div>
-          <button type="button" onclick="openPreQuizModal('${dp.judul}', ${dp.soalCount}, ${dp.durasi})" class="w-full sm:w-auto ${done ? 'bg-bbtTeal hover:bg-bbtTealDark' : 'bg-bbtBlue hover:bg-bbtBlueDark'} px-5 py-3 rounded-xl text-sm font-bold text-white transition cursor-pointer">
-            ${done ? 'Pembahasan / Ulangi' : 'Kerjakan Paket Ini'}
+          <button type="button" onclick="openPreQuizModal('${dp.judul}', ${dp.soalCount}, ${dp.durasi})" class="w-full sm:w-auto ${terkunci && !done ? 'bg-slateLight hover:bg-slateSubtle !text-navyDark' : (done ? 'bg-bbtTeal hover:bg-bbtTealDark text-white' : 'bg-bbtBlue hover:bg-bbtBlueDark text-white')} px-5 py-3 rounded-xl text-sm font-bold transition cursor-pointer">
+            ${terkunci && !done ? '<i class="fa-solid fa-lock mr-1.5"></i>Lihat jadwal' : (done ? 'Pembahasan / Ulangi' : 'Kerjakan Paket Ini')}
           </button>
         `;
         box.appendChild(div);
@@ -1635,6 +1642,23 @@
       const modalBox = document.getElementById('modalStatusBox');
       const actionBox = document.getElementById('modalActionButtons');
 
+      // Paket terkunci jadwal dan belum pernah dikerjakan: tampilkan kapan dibuka
+      const pesanJadwal = jadwalPesan(resolvePackQuery(subtesJudul));
+      if (pesanJadwal && !attemptData) {
+        modalBox.innerHTML = `
+          <div class="text-center py-2">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-bbtGoldLight text-amber-700 flex items-center justify-center text-2xl mb-2"><i class="fa-solid ${pesanJadwal.ikon}"></i></div>
+            <p class="font-extrabold text-navyDark text-base">${pesanJadwal.judul}</p>
+            <p class="text-sm text-slateText font-medium mt-1 leading-relaxed">${pesanJadwal.teks}</p>
+            <p class="text-xs text-slateText mt-2">Jumlah soal: ${jumlahSoal} • Durasi: ${durasiMenit} menit</p>
+          </div>
+        `;
+        actionBox.innerHTML = `
+          <button type="button" onclick="closePreQuizModal()" class="w-full bg-bbtBlue hover:bg-bbtBlueDark text-white font-bold py-3 rounded-xl text-sm transition cursor-pointer">Mengerti</button>
+        `;
+        return;
+      }
+
       if (attemptData) {
         modalBox.innerHTML = `
           <div class="flex justify-between items-center text-navyDark">
@@ -1657,7 +1681,9 @@
 
         actionBox.innerHTML = `
           <button type="button" onclick="reviewPastAnswers('${subtesJudul}')" class="flex-1 bg-slateLight hover:bg-slateSubtle text-navyDark font-bold py-3 rounded-xl text-xs transition cursor-pointer">Lihat Pembahasan</button>
-          <button type="button" onclick="confirmStartQuiz()" class="flex-1 bg-bbtBlue hover:bg-bbtBlueDark text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">Kerjakan Ulang</button>
+          ${pesanJadwal
+            ? `<button type="button" disabled class="flex-1 bg-slateLight text-slateText font-bold py-3 rounded-xl text-xs opacity-70 cursor-not-allowed"><i class="fa-solid fa-lock mr-1"></i>${pesanJadwal.judul}</button>`
+            : `<button type="button" onclick="confirmStartQuiz()" class="flex-1 bg-bbtBlue hover:bg-bbtBlueDark text-white font-bold py-3 rounded-xl text-xs transition cursor-pointer">Kerjakan Ulang</button>`}
         `;
       } else {
         modalBox.innerHTML = `
@@ -1739,6 +1765,16 @@
         try {
           const queryParam = resolvePackQuery(subtes);
           const result = await api('getSoal', { subtes: queryParam });
+
+          // Server menolak karena paket belum dibuka / sudah ditutup / sedang ditutup
+          if (result.status === 'locked') {
+            jadwalMap[queryParam] = { state: result.state, buka: result.buka, tutup: result.tutup, mode: 'AUTO' };
+            if (result.now) jadwalOffset = Number(result.now) - Date.now();
+            const pesan = jadwalPesan(queryParam);
+            alert(pesan ? `${pesan.judul}. ${pesan.teks}` : "Paket ini belum bisa dikerjakan sekarang.");
+            showDashboard();
+            return;
+          }
 
           if (result.status === 'success' && result.soal.length > 0) {
             currentSoalList = result.soal;
@@ -2106,6 +2142,7 @@
             durasiDetik: diffSeconds
           });
           if (result && (result.status === 'saved' || result.status === 'unauthorized')) break;
+          if (result && result.status === 'locked') { alasanGagal = "paket ini sedang ditutup oleh pengelola"; break; }
           alasanGagal = (result && result.message) ? result.message : ("status " + (result && result.status));
           if (result && result.message === 'Soal tidak ditemukan') break; // percuma diulang
         } catch (err) {
@@ -2424,6 +2461,9 @@
       document.getElementById(`tab-${menu}`).classList.remove('hidden');
       document.getElementById(`btn-${menu}`).className = "menu-btn w-full text-left px-4 py-3 rounded-2xl font-bold text-xs flex items-center gap-3 bg-bbtBlue text-white transition cursor-pointer";
       window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      // Segarkan jadwal bila sudah lebih dari semenit (pengelola mungkin baru mengubahnya)
+      if ((menu === 'tes' || menu === 'latihan') && Date.now() - jadwalLoadedAt > 60000) loadJadwal();
     }
 
     // Header, footer, dan menu bawah disembunyikan saat tes berlangsung supaya layar fokus ke soal
@@ -2433,6 +2473,102 @@
         if (el) el.classList.toggle('hidden', !!on);
       });
       // bottomNav ada di dalam dashboard (md:hidden), jadi tidak perlu dikembalikan manual saat on = false
+    }
+
+    // ==================== JADWAL BUKA / TUTUP PAKET ====================
+    // Diatur di sheet "Jadwal". Server yang menegakkan aturan; di sini hanya untuk menampilkan statusnya.
+    let jadwalMap = {};
+    let jadwalOffset = 0;      // selisih jam server dengan jam perangkat (supaya tidak bergantung jam HP siswa)
+    let jadwalLoadedAt = 0;
+
+    function nowMs() { return Date.now() + jadwalOffset; }
+
+    function fmtWaktu(ms) {
+      try {
+        return new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date(ms)) + ' WIB';
+      } catch (e) { return new Date(ms).toLocaleString('id-ID') + ' WIB'; }
+    }
+
+    function fmtSingkat(ms) {
+      try {
+        return new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Jakarta' }).format(new Date(ms)) + ' WIB';
+      } catch (e) { return new Date(ms).toLocaleString('id-ID'); }
+    }
+
+    function selisihText(ms) {
+      const d = ms - nowMs();
+      if (d <= 0) return "sebentar lagi";
+      const mnt = Math.floor(d / 60000), jam = Math.floor(mnt / 60), hari = Math.floor(jam / 24);
+      if (hari >= 1) return `${hari} hari ${jam % 24} jam lagi`;
+      if (jam >= 1) return `${jam} jam ${mnt % 60} menit lagi`;
+      return `${Math.max(1, mnt)} menit lagi`;
+    }
+
+    function jadwalInfo(packId) {
+      const j = jadwalMap[packId];
+      if (!j) return { state: 'terbuka', buka: null, tutup: null, mode: 'AUTO' };
+      let state = j.state;
+      if (j.mode === 'AUTO') {
+        // Jam terus berjalan saat halaman terbuka: sesuaikan tanpa menunggu muat ulang
+        if (state === 'belum' && j.buka && nowMs() >= j.buka) state = 'terbuka';
+        if (state === 'terbuka' && j.tutup && nowMs() > j.tutup) state = 'tutup';
+      }
+      return { state, buka: j.buka, tutup: j.tutup, mode: j.mode };
+    }
+
+    function jadwalPesan(packId) {
+      const info = jadwalInfo(packId);
+      if (info.state === 'belum') {
+        return { ikon: 'fa-lock', judul: 'Belum dibuka', info,
+          teks: info.buka ? `Paket ini dibuka ${fmtWaktu(info.buka)} (${selisihText(info.buka)}). Soalnya sudah disiapkan dan akan terbuka sesuai jadwal.` : 'Paket ini belum dibuka.' };
+      }
+      if (info.state === 'tutup') {
+        return { ikon: 'fa-calendar-xmark', judul: 'Sudah ditutup', info,
+          teks: info.tutup ? `Paket ini ditutup ${fmtWaktu(info.tutup)}.` : 'Paket ini sudah ditutup.' };
+      }
+      if (info.state === 'ditutup') {
+        return { ikon: 'fa-lock', judul: 'Sedang ditutup', info, teks: 'Paket ini sedang ditutup oleh pengelola. Coba lagi nanti ya.' };
+      }
+      return null;
+    }
+
+    // Chip kecil untuk daftar paket
+    function jadwalChip(packId) {
+      const info = jadwalInfo(packId);
+      const base = "inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg ";
+      if (info.state === 'belum') return `<span class="${base} bg-bbtGoldLight text-amber-800 border border-bbtGold/40"><i class="fa-solid fa-lock"></i> Dibuka ${info.buka ? fmtSingkat(info.buka) : 'nanti'}</span>`;
+      if (info.state === 'tutup') return `<span class="${base} bg-slateLight text-slateText border border-slateSubtle"><i class="fa-solid fa-calendar-xmark"></i> Sudah ditutup</span>`;
+      if (info.state === 'ditutup') return `<span class="${base} bg-red-50 text-red-700 border border-red-200"><i class="fa-solid fa-lock"></i> Sedang ditutup</span>`;
+      if (info.tutup && info.mode === 'AUTO') return `<span class="${base} bg-bbtTealLight text-teal-800 border border-bbtTeal/40"><i class="fa-regular fa-clock"></i> Ditutup ${fmtSingkat(info.tutup)}</span>`;
+      return "";
+    }
+
+    async function loadJadwal() {
+      try {
+        const r = await api('getJadwal');
+        if (r && r.status === 'success') {
+          jadwalMap = r.jadwal || {};
+          jadwalOffset = (Number(r.now) || Date.now()) - Date.now();
+          jadwalLoadedAt = Date.now();
+          renderLatsoSubtesList();
+          renderTesJadwal();
+          if (selectedSubtesId) openLatsoSubBabById(selectedSubtesId);
+        }
+      } catch (e) {}
+    }
+
+    // Kartu Asesmen & Tryout: tampilkan status jadwal dan ubah label tombol bila terkunci
+    function renderTesJadwal() {
+      [['ASM-001', 'Asm', 'Pilih Asesmen', 'fa-play'], ['TO-001', 'To', 'Pilih Tryout', 'fa-bolt']].forEach(([pack, key, labelAwal, ikonAwal]) => {
+        const chip = document.getElementById('jadwal' + key);
+        const label = document.getElementById('label' + key);
+        const ikon = document.getElementById('ikon' + key);
+        if (!chip || !label || !ikon) return;
+        const terkunci = jadwalInfo(pack).state !== 'terbuka';
+        chip.innerHTML = jadwalChip(pack);
+        label.innerText = terkunci ? "Lihat Jadwal" : labelAwal;
+        ikon.className = `fa-solid ${terkunci ? 'fa-lock' : ikonAwal} text-[10px]`;
+      });
     }
 
     // Tampilkan / sembunyikan password
