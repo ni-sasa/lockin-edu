@@ -817,22 +817,24 @@
     }
 
     function resolvePackQuery(subtes) {
-      if (subtes.includes("Drill-Pack 1")) {
-        if (subtes.includes("Penalaran Umum")) return "PU-001";
-        if (subtes.includes("PPU")) return "PPU-001";
-        if (subtes.includes("PBM")) return "PBM-001";
-        if (subtes.includes("Kuantitatif")) return "PK-001";
-        if (subtes.includes("Literasi B. Indo")) return "LBI-001";
-        if (subtes.includes("Literasi B. Inggris")) return "BIG-001";
-        if (subtes.includes("Penalaran Matematika")) return "PM-001";
-      } else if (subtes.includes("Drill-Pack 2")) {
-        if (subtes.includes("Penalaran Umum")) return "PU-002";
-        if (subtes.includes("PPU")) return "PPU-002";
-        if (subtes.includes("PBM")) return "PBM-002";
-        if (subtes.includes("Kuantitatif")) return "PK-002";
-        if (subtes.includes("Literasi B. Indo")) return "LBI-002";
-        if (subtes.includes("Literasi B. Inggris")) return "BIG-002";
-        if (subtes.includes("Penalaran Matematika")) return "PM-002";
+      // Tidak peka huruf besar/kecil: judul di layar bisa tampil KAPITAL karena CSS (innerText ikut kapital)
+      const s = String(subtes || "").toLowerCase();
+      if (s.includes("drill-pack 1")) {
+        if (s.includes("penalaran umum")) return "PU-001";
+        if (s.includes("ppu")) return "PPU-001";
+        if (s.includes("pbm")) return "PBM-001";
+        if (s.includes("kuantitatif")) return "PK-001";
+        if (s.includes("literasi b. indo")) return "LBI-001";
+        if (s.includes("literasi b. inggris")) return "BIG-001";
+        if (s.includes("penalaran matematika")) return "PM-001";
+      } else if (s.includes("drill-pack 2")) {
+        if (s.includes("penalaran umum")) return "PU-002";
+        if (s.includes("ppu")) return "PPU-002";
+        if (s.includes("pbm")) return "PBM-002";
+        if (s.includes("kuantitatif")) return "PK-002";
+        if (s.includes("literasi b. indo")) return "LBI-002";
+        if (s.includes("literasi b. inggris")) return "BIG-002";
+        if (s.includes("penalaran matematika")) return "PM-002";
       }
       return subtes;
     }
@@ -1800,7 +1802,8 @@
       isSubmittingQuiz = true;
       clearInterval(timerInterval);
 
-      const subtesNama = document.getElementById('quizSubtes').innerText;
+      // Pakai nama asli paket (bukan innerText yang dikapitalkan CSS)
+      const subtesNama = activeQuizSubtes || document.getElementById('quizSubtes').innerText;
 
       const endTime = new Date();
       const startTime = quizStartTime || new Date(endTime.getTime() - (activeQuizDurasi * 60 * 1000));
