@@ -1813,6 +1813,14 @@
     }
 
     let isSubmittingQuiz = false;
+    let pendingSubmissionRef = null;
+
+    function alasanGagalKirim(raw) {
+      const s = String(raw || "");
+      if (/failed to fetch|networkerror|load failed|network request failed/i.test(s)) return "koneksi ke server terputus";
+      if (/json|unexpected token|unexpected end/i.test(s)) return "server memberi balasan yang tidak terbaca";
+      return s || "tidak diketahui";
+    }
 
     // Layar status saat jawaban dikirim: "saving" (animasi memuat) lalu "saved" (centang hijau)
     function showSubmitOverlay(state) {
@@ -1868,32 +1876,52 @@
       const packTes = resolvePackQuery(subtesNama);
       const kategoriTes = packTes.indexOf('ASM-') === 0 ? 'Asesmen' : (packTes.indexOf('TO-') === 0 ? 'Tryout' : 'Latihan');
 
+      // Satu "ref" per pengiriman: kalau respons hilang lalu dicoba lagi, server tidak menyimpan dobel
+      if (!pendingSubmissionRef) {
+        pendingSubmissionRef = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+      }
+
       showSubmitOverlay('saving');
-      let result;
-      try {
-        result = await api('submitTest', {
-          pack: packTes,
-          kategori: kategoriTes,
-          subtes: subtesNama,
-          answers: answersById,
-          waktuPengerjaan: durasiMenitStr,
-          waktuMulai: startTimeStr,
-          waktuSelesai: endTimeStr,
-          durasiDetik: diffSeconds
-        });
-      } catch (err) {
-        result = null;
+      let result = null;
+      let alasanGagal = "";
+      const MAKS_COBA = 3;
+      for (let coba = 1; coba <= MAKS_COBA; coba++) {
+        try {
+          result = await api('submitTest', {
+            ref: pendingSubmissionRef,
+            pack: packTes,
+            kategori: kategoriTes,
+            subtes: subtesNama,
+            answers: answersById,
+            waktuPengerjaan: durasiMenitStr,
+            waktuMulai: startTimeStr,
+            waktuSelesai: endTimeStr,
+            durasiDetik: diffSeconds
+          });
+          if (result && (result.status === 'saved' || result.status === 'unauthorized')) break;
+          alasanGagal = (result && result.message) ? result.message : ("status " + (result && result.status));
+          if (result && result.message === 'Soal tidak ditemukan') break; // percuma diulang
+        } catch (err) {
+          result = null;
+          alasanGagal = alasanGagalKirim(err && err.message ? err.message : err);
+        }
+        if (coba < MAKS_COBA) {
+          const teks = document.getElementById('submitOverlayText');
+          if (teks) teks.innerText = `Koneksi sedang lambat, mencoba lagi (${coba + 1}/${MAKS_COBA})...`;
+          await new Promise(resolve => setTimeout(resolve, 1500 * coba));
+        }
       }
 
       if (!result || result.status !== 'saved') {
         hideSubmitOverlay();
         isSubmittingQuiz = false;
         if (!result || result.status !== 'unauthorized') {
-          alert("Gagal mengirim jawaban ke server. Jawabanmu masih tersimpan di perangkat. Periksa koneksi lalu tekan tombol Kumpulkan lagi.");
+          alert("Jawabanmu BELUM tersimpan di server, tapi masih aman di perangkat ini.\n\nPenyebab: " + (alasanGagal || "tidak diketahui") + "\n\nPeriksa koneksi internetmu, lalu tekan tombol \"Selesai & Simpan Skor\" lagi. Jangan tutup atau muat ulang halaman ini dulu.");
         }
         return;
       }
 
+      pendingSubmissionRef = null;
       localStorage.removeItem("lockin_active_quiz");
       showSubmitOverlay('saved');
 
