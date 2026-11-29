@@ -698,8 +698,22 @@
     &copy; 2026 <strong class="text-navyDark">LockIn Edu</strong> × <strong class="text-bbtBlue">Forum Beasiswa Bantu Teman</strong>. All rights reserved. Focus. Master. Conquer.
   </footer>
 
+  <!-- Layar status saat jawaban tes sedang dikirim/disimpan -->
+  <div id="submitOverlay" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-6" style="background: rgba(15, 23, 42, 0.6);" role="status" aria-live="polite">
+    <div class="bg-white rounded-3xl shadow-card px-8 py-9 max-w-sm w-full text-center">
+      <div id="submitOverlayIcon" class="mx-auto mb-4 h-16 w-16 rounded-full bg-bbtBlueLight flex items-center justify-center text-bbtBlue text-3xl">
+        <i class="fa-solid fa-spinner animate-spin"></i>
+      </div>
+      <h4 id="submitOverlayTitle" class="font-black font-poppins text-navyDark text-lg">Sedang menyimpan jawabanmu...</h4>
+      <p id="submitOverlayText" class="text-xs text-slateText font-semibold mt-2">Mohon tunggu sebentar dan jangan tutup halaman ini.</p>
+      <div id="submitOverlayBarWrap" class="mt-5 h-1.5 w-full bg-slateSubtle rounded-full overflow-hidden">
+        <div class="h-full w-1/2 bg-bbtBlue rounded-full animate-pulse"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbyBYAOsE2m84xbumOra0A_vcqSHNUpD__Z_Ks_yp6uIDx7eJTudrKyBSQB4MwsyDLUdEg/exec";
+    const GAS_API_URL ="https://script.google.com/macros/s/AKfycbyBYAOsE2m84xbumOra0A_vcqSHNUpD__Z_Ks_yp6uIDx7eJTudrKyBSQB4MwsyDLUdEg/exec";
 
     localStorage.removeItem("lockin_all_users");
 
@@ -757,8 +771,8 @@
 
     const subtesMasterData = [
       { id: "PU", nama: "Penalaran Umum (PU)", tipe: "TPS", drillPacks: [
-        { packId: "PU-001", judul: "Lockin Drill-Pack 1 (Penalaran Umum)", soalCount: 15, durasi: 30 },
-        { packId: "PU-002", judul: "Lockin Drill-Pack 2 (Penalaran Umum)", soalCount: 15, durasi: 30 }
+        { packId: "PU-001", judul: "Lockin Drill-Pack 1 (Penalaran Umum)", soalCount: 30, durasi: 30 },
+        { packId: "PU-002", judul: "Lockin Drill-Pack 2 (Penalaran Umum)", soalCount: 30, durasi: 30 }
       ]},
       { id: "PPU", nama: "Pengetahuan & Pemahaman Umum (PPU)", tipe: "TPS", drillPacks: [
         { packId: "PPU-001", judul: "Lockin Drill-Pack 1 (PPU)", soalCount: 20, durasi: 15 },
@@ -768,21 +782,21 @@
         { packId: "PBM-001", judul: "Lockin Drill-Pack 1 (PBM)", soalCount: 20, durasi: 25 },
         { packId: "PBM-002", judul: "Lockin Drill-Pack 2 (PBM)", soalCount: 20, durasi: 25 }
       ]},
-      { id: "PK", nama: "Pengetahuan Kuantitatif (PK)", tipe: "TPS", drillPacks: [
-        { packId: "PK-001", judul: "Lockin Drill-Pack 1 (Pengetahuan Kuantitatif)", soalCount: 20, durasi: 20 },
-        { packId: "PK-002", judul: "Lockin Drill-Pack 2 (Pengetahuan Kuantitatif)", soalCount: 20, durasi: 20 }
+      { id: "PKU", nama: "Pengetahuan Kuantitatif (PK)", tipe: "TPS", drillPacks: [
+        { packId: "PKU-001", judul: "Lockin Drill-Pack 1 (Pengetahuan Kuantitatif)", soalCount: 20, durasi: 20 },
+        { packId: "PKU-002", judul: "Lockin Drill-Pack 2 (Pengetahuan Kuantitatif)", soalCount: 20, durasi: 20 }
       ]},
       { id: "LBI", nama: "Literasi dalam Bahasa Indonesia", tipe: "Tes Literasi", drillPacks: [
         { packId: "LBI-001", judul: "Lockin Drill-Pack 1 (Literasi B. Indo)", soalCount: 30, durasi: 42.5 },
         { packId: "LBI-002", judul: "Lockin Drill-Pack 2 (Literasi B. Indo)", soalCount: 30, durasi: 42.5 }
       ]},
-      { id: "BIG", nama: "Literasi dalam Bahasa Inggris", tipe: "Tes Literasi", drillPacks: [
-        { packId: "BIG-001", judul: "Lockin Drill-Pack 1 (Literasi B. Inggris)", soalCount: 20, durasi: 20 },
-        { packId: "BIG-002", judul: "Lockin Drill-Pack 2 (Literasi B. Inggris)", soalCount: 20, durasi: 20 }
+      { id: "LBE", nama: "Literasi dalam Bahasa Inggris", tipe: "Tes Literasi", drillPacks: [
+        { packId: "LBE-001", judul: "Lockin Drill-Pack 1 (Literasi B. Inggris)", soalCount: 20, durasi: 20 },
+        { packId: "LBE-002", judul: "Lockin Drill-Pack 2 (Literasi B. Inggris)", soalCount: 20, durasi: 20 }
       ]},
-      { id: "PM", nama: "Penalaran Matematika (PM)", tipe: "Tes Literasi", drillPacks: [
-        { packId: "PM-001", judul: "Lockin Drill-Pack 1 (Penalaran Matematika)", soalCount: 20, durasi: 42.5 },
-        { packId: "PM-002", judul: "Lockin Drill-Pack 2 (Penalaran Matematika)", soalCount: 20, durasi: 42.5 }
+      { id: "PMT", nama: "Penalaran Matematika (PM)", tipe: "Tes Literasi", drillPacks: [
+        { packId: "PMT-001", judul: "Lockin Drill-Pack 1 (Penalaran Matematika)", soalCount: 20, durasi: 42.5 },
+        { packId: "PMT-002", judul: "Lockin Drill-Pack 2 (Penalaran Matematika)", soalCount: 20, durasi: 42.5 }
       ]}
     ];
 
@@ -819,23 +833,26 @@
     function resolvePackQuery(subtes) {
       // Tidak peka huruf besar/kecil: judul di layar bisa tampil KAPITAL karena CSS (innerText ikut kapital)
       const s = String(subtes || "").toLowerCase();
+      // Kode paket (harus sama dengan kolom PackID di sheet Soal): PU, PPU, PBM, PKU, LBI, LBE, PMT
       if (s.includes("drill-pack 1")) {
         if (s.includes("penalaran umum")) return "PU-001";
         if (s.includes("ppu")) return "PPU-001";
         if (s.includes("pbm")) return "PBM-001";
-        if (s.includes("kuantitatif")) return "PK-001";
+        if (s.includes("kuantitatif")) return "PKU-001";
         if (s.includes("literasi b. indo")) return "LBI-001";
-        if (s.includes("literasi b. inggris")) return "BIG-001";
-        if (s.includes("penalaran matematika")) return "PM-001";
+        if (s.includes("literasi b. inggris")) return "LBE-001";
+        if (s.includes("penalaran matematika")) return "PMT-001";
       } else if (s.includes("drill-pack 2")) {
         if (s.includes("penalaran umum")) return "PU-002";
         if (s.includes("ppu")) return "PPU-002";
         if (s.includes("pbm")) return "PBM-002";
-        if (s.includes("kuantitatif")) return "PK-002";
+        if (s.includes("kuantitatif")) return "PKU-002";
         if (s.includes("literasi b. indo")) return "LBI-002";
-        if (s.includes("literasi b. inggris")) return "BIG-002";
-        if (s.includes("penalaran matematika")) return "PM-002";
+        if (s.includes("literasi b. inggris")) return "LBE-002";
+        if (s.includes("penalaran matematika")) return "PMT-002";
       }
+      if (s.includes("asesmen awal")) return "ASM-001";
+      if (s.includes("tryout penuh")) return "TO-001";
       return subtes;
     }
 
@@ -1058,7 +1075,7 @@
       const btn = document.getElementById('btnLoginSubmit');
       const oriHTML = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> <span>Memeriksa akun di database...</span>`;
+      btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> <span>Sedang memeriksa akun...</span>`;
 
       try {
         // Password dicek di server; password tidak pernah dikirim balik ke browser
@@ -1088,7 +1105,7 @@
         localStorage.setItem("lockin_user", JSON.stringify(currentUser));
         showDashboard();
       } catch (err) {
-        showAuthAlert("Gagal terhubung ke Google Sheets. Pastikan Code.gs sudah di-deploy ulang (New version).", "error");
+        showAuthAlert("Gagal terhubung ke server. Periksa koneksi internetmu lalu coba lagi.", "error");
       } finally {
         btn.disabled = false;
         btn.innerHTML = oriHTML;
@@ -1137,7 +1154,7 @@
 
         showProfileForm();
       } catch (err) {
-        showAuthAlert("Gagal memeriksa database. Pastikan Code.gs sudah di-deploy ulang (New version).", "error");
+        showAuthAlert("Gagal memeriksa email. Periksa koneksi internetmu lalu coba lagi.", "error");
       } finally {
         btn.disabled = false;
         btn.innerHTML = oriHTML;
@@ -1323,7 +1340,7 @@
     async function openPPTSubBabList(subtesNama) {
       document.getElementById('pptSelectedSubtesTitle').innerText = subtesNama;
       const box = document.getElementById('pptSubBabListContainer');
-      box.innerHTML = `<p class="text-xs text-slateText p-4 font-bold">Memuat modul dari Google Sheets...</p>`;
+      box.innerHTML = `<p class="text-xs text-slateText p-4 font-bold">Sedang memuat modul materi...</p>`;
 
       document.getElementById('pptMainView').classList.add('hidden');
       document.getElementById('pptReaderView').classList.add('hidden');
@@ -1358,7 +1375,7 @@
             box.appendChild(div);
           });
         } else {
-          box.innerHTML = `<p class="text-xs text-red-600 p-4 font-bold">Belum ada data materi untuk subtes ini di Google Sheets.</p>`;
+          box.innerHTML = `<p class="text-xs text-red-600 p-4 font-bold">Materi untuk subtes ini belum tersedia.</p>`;
         }
       } catch (err) {
         box.innerHTML = `<p class="text-xs text-red-600 p-4 font-bold">Gagal memuat data dari spreadsheet.</p>`;
@@ -1368,7 +1385,7 @@
     function openPPTInlineReader(index) {
       const materiBab = cachedMateriSubtes[index];
       if (!materiBab || !materiBab.linkEmbed) {
-        alert("Link embed PPT belum diisi di Google Sheets.");
+        alert("Materi ini belum tersedia.");
         return;
       }
 
@@ -1409,7 +1426,7 @@
     async function renderLiveSessions() {
       const box = document.getElementById('liveSessionList');
       if (!box) return;
-      box.innerHTML = `<p class="text-xs text-slateText p-4 font-bold">Memuat jadwal live tutor dari Google Sheets...</p>`;
+      box.innerHTML = `<p class="text-xs text-slateText p-4 font-bold">Sedang memuat jadwal live...</p>`;
 
       let sessions = [];
       try {
@@ -1544,7 +1561,7 @@
         modalBox.innerHTML = `
           <div class="py-4 flex items-center justify-center gap-2.5 text-bbtBlue font-bold">
             <i class="fa-solid fa-spinner animate-spin"></i>
-            <span>Memeriksa riwayat pengerjaan di database...</span>
+            <span>Memeriksa riwayat pengerjaanmu...</span>
           </div>
         `;
         actionBox.innerHTML = "";
@@ -1575,7 +1592,7 @@
 
       if (!isResuming) {
         quizStartTime = new Date();
-        document.getElementById('quizQuestion').innerHTML = "<p>Sedang mengambil data soal dari Google Sheets...</p>";
+        document.getElementById('quizQuestion').innerHTML = '<p class="flex items-center gap-2.5 text-bbtBlue font-bold"><i class="fa-solid fa-spinner animate-spin"></i><span>Sedang memuat soal...</span></p>';
         document.getElementById('quizQuestionImage').classList.add('hidden');
         document.getElementById('quizOptions').innerHTML = "";
 
@@ -1597,11 +1614,11 @@
             renderNumberGrid();
             startTimer();
           } else {
-            alert(`Belum ada soal untuk "${subtes}" di Google Sheets.`);
+            alert(`Soal untuk "${subtes}" belum tersedia. Coba lagi nanti ya.`);
             location.reload();
           }
         } catch (err) {
-          alert("Gagal terhubung ke Google Apps Script.");
+          alert("Gagal memuat soal. Periksa koneksi internetmu lalu coba lagi.");
           location.reload();
         }
       } else {
@@ -1797,6 +1814,35 @@
 
     let isSubmittingQuiz = false;
 
+    // Layar status saat jawaban dikirim: "saving" (animasi memuat) lalu "saved" (centang hijau)
+    function showSubmitOverlay(state) {
+      const ov = document.getElementById('submitOverlay');
+      if (!ov) return;
+      const icon = document.getElementById('submitOverlayIcon');
+      const title = document.getElementById('submitOverlayTitle');
+      const text = document.getElementById('submitOverlayText');
+      const barWrap = document.getElementById('submitOverlayBarWrap');
+      if (state === 'saved') {
+        icon.className = "mx-auto mb-4 h-16 w-16 rounded-full bg-bbtTealLight flex items-center justify-center text-teal-600 text-3xl";
+        icon.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
+        title.innerText = "Jawabanmu sudah tersimpan!";
+        text.innerText = "Sebentar ya, skor dan pembahasan sedang disiapkan...";
+        barWrap.classList.add('hidden');
+      } else {
+        icon.className = "mx-auto mb-4 h-16 w-16 rounded-full bg-bbtBlueLight flex items-center justify-center text-bbtBlue text-3xl";
+        icon.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i>';
+        title.innerText = "Sedang menyimpan jawabanmu...";
+        text.innerText = "Mohon tunggu sebentar dan jangan tutup halaman ini.";
+        barWrap.classList.remove('hidden');
+      }
+      ov.classList.remove('hidden');
+    }
+
+    function hideSubmitOverlay() {
+      const ov = document.getElementById('submitOverlay');
+      if (ov) ov.classList.add('hidden');
+    }
+
     async function submitQuiz() {
       if (isSubmittingQuiz) return;
       isSubmittingQuiz = true;
@@ -1819,11 +1865,15 @@
         if (userAnswers[idx] !== undefined) answersById[q.id] = userAnswers[idx];
       });
 
+      const packTes = resolvePackQuery(subtesNama);
+      const kategoriTes = packTes.indexOf('ASM-') === 0 ? 'Asesmen' : (packTes.indexOf('TO-') === 0 ? 'Tryout' : 'Latihan');
+
+      showSubmitOverlay('saving');
       let result;
       try {
         result = await api('submitTest', {
-          pack: resolvePackQuery(subtesNama),
-          kategori: 'Latihan',
+          pack: packTes,
+          kategori: kategoriTes,
           subtes: subtesNama,
           answers: answersById,
           waktuPengerjaan: durasiMenitStr,
@@ -1836,6 +1886,7 @@
       }
 
       if (!result || result.status !== 'saved') {
+        hideSubmitOverlay();
         isSubmittingQuiz = false;
         if (!result || result.status !== 'unauthorized') {
           alert("Gagal mengirim jawaban ke server. Jawabanmu masih tersimpan di perangkat. Periksa koneksi lalu tekan tombol Kumpulkan lagi.");
@@ -1844,6 +1895,7 @@
       }
 
       localStorage.removeItem("lockin_active_quiz");
+      showSubmitOverlay('saved');
 
       // Gabungkan kunci + pembahasan dari server ke daftar soal untuk mode review
       const reviewById = {};
@@ -1888,8 +1940,12 @@
       localStorage.setItem("lockin_history", JSON.stringify(historyResults));
       renderHistory();
 
+      // Beri jeda singkat supaya siswa sempat melihat tulisan "berhasil tersimpan"
+      await new Promise(resolve => setTimeout(resolve, 1300));
+
       showReviewMode(subtesNama, currentSoalList, userAnswers, score, benar, totalSoal);
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      hideSubmitOverlay();
       isSubmittingQuiz = false;
     }
 
@@ -1913,7 +1969,7 @@
           showReviewMode(subtes, data.soal, {}, skor, benar, total);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
-          alert("Soal tidak ditemukan di Google Sheets.");
+          alert("Soal belum tersedia.");
         }
       } catch (e) {
         alert("Gagal memuat pembahasan dari server.");
