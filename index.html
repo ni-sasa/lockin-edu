@@ -740,12 +740,14 @@
             <span class="text-[10px] font-bold text-slateText mt-0.5">dari 100</span>
           </div>
           <div class="min-w-0">
-            <p class="text-xs font-bold text-slateText">Hasil latihan</p>
+            <p class="text-xs font-bold text-slateText">Hasil tes</p>
             <h2 id="reviewSubtesNama" class="text-base font-black text-navyDark font-poppins leading-snug">Subtes</h2>
             <p class="text-sm text-slateText font-semibold mt-1">Benar <b id="resultCorrect" class="text-teal-600">0</b> dari <span id="resultTotal">30</span> soal</p>
           </div>
         </div>
         <p id="resultMessage" class="mt-3 text-sm font-semibold text-slateBlue bg-creamWhite border border-slateSubtle rounded-xl p-3"></p>
+        <p id="resultBobotNote" class="hidden mt-2 text-[11px] text-slateText font-semibold leading-relaxed"><i class="fa-solid fa-scale-balanced mr-1 text-bbtBlue"></i>Skor dihitung berbobot: soal yang lebih sulit bernilai lebih besar, jadi skor tidak sama dengan jumlah benar dibagi total soal.</p>
+        <div id="resultRincian" class="hidden mt-3 space-y-2.5"></div>
       </div>
 
       <!-- Pembahasan per soal -->
@@ -754,6 +756,7 @@
           <div>
             <p class="text-[11px] font-extrabold text-bbtBlue uppercase tracking-wider">Pembahasan</p>
             <h3 class="text-base font-extrabold text-navyDark">Soal <span id="reviewCurrentNo" class="text-bbtBlue">1</span> dari <span id="reviewTotalNo">30</span></h3>
+            <p id="reviewBobot" class="text-[11px] font-bold text-slateText mt-0.5"></p>
           </div>
           <div id="reviewStatusBadge"></div>
         </div>
@@ -1028,6 +1031,7 @@
               historyResults[idx].waktuMulai = remoteItem.waktuMulai;
               historyResults[idx].waktuSelesai = remoteItem.waktuSelesai;
               historyResults[idx].waktuPengerjaan = remoteItem.waktuPengerjaan;
+              historyResults[idx].rincian = remoteItem.rincian || historyResults[idx].rincian || [];
             } else {
               historyResults.push({
                 userId: currentUser.email,
@@ -1039,6 +1043,7 @@
                 waktuMulai: remoteItem.waktuMulai || '-',
                 waktuSelesai: remoteItem.waktuSelesai || '-',
                 waktuPengerjaan: remoteItem.waktuPengerjaan || '-',
+                rincian: remoteItem.rincian || [],
                 savedSoal: null,
                 savedAnswers: {}
               });
@@ -2174,7 +2179,8 @@
       (result.review || []).forEach(r => { reviewById[r.id] = r; });
       currentSoalList = currentSoalList.map(q => Object.assign({}, q, {
         kunci: reviewById[q.id] ? reviewById[q.id].kunci : "",
-        pembahasan: reviewById[q.id] ? reviewById[q.id].pembahasan : "Pembahasan belum tersedia."
+        pembahasan: reviewById[q.id] ? reviewById[q.id].pembahasan : "Pembahasan belum tersedia.",
+        bobot: reviewById[q.id] ? (Number(reviewById[q.id].bobot) || 1) : 1
       }));
 
       const benar = result.benar;
@@ -2194,8 +2200,9 @@
         waktuSelesai: endTimeStr,
         waktuPengerjaan: durasiMenitStr,
         durasiDetik: diffSeconds,
-        savedSoal: currentSoalList, 
-        savedAnswers: userAnswers 
+        rincian: result.rincian || [],
+        savedSoal: currentSoalList,
+        savedAnswers: userAnswers
       };
       
       const existingIdx = historyResults.findIndex(r =>
@@ -2215,7 +2222,7 @@
       // Beri jeda singkat supaya siswa sempat melihat tulisan "berhasil tersimpan"
       await new Promise(resolve => setTimeout(resolve, 1300));
 
-      showReviewMode(subtesNama, currentSoalList, userAnswers, score, benar, totalSoal);
+      showReviewMode(subtesNama, currentSoalList, userAnswers, score, benar, totalSoal, result.rincian || []);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       hideSubmitOverlay();
       isSubmittingQuiz = false;
@@ -2226,7 +2233,7 @@
       const pastRecord = findUserAttempt(subtes);
       
       if (pastRecord && pastRecord.savedSoal && pastRecord.savedSoal.length > 0) {
-        showReviewMode(subtes, pastRecord.savedSoal, pastRecord.savedAnswers || {}, pastRecord.skor, pastRecord.benar, pastRecord.total);
+        showReviewMode(subtes, pastRecord.savedSoal, pastRecord.savedAnswers || {}, pastRecord.skor, pastRecord.benar, pastRecord.total, pastRecord.rincian || []);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
@@ -2238,7 +2245,7 @@
           const skor = pastRecord ? pastRecord.skor : 0;
           const benar = pastRecord ? pastRecord.benar : 0;
           const total = pastRecord ? pastRecord.total : data.soal.length;
-          showReviewMode(subtes, data.soal, {}, skor, benar, total);
+          showReviewMode(subtes, data.soal, {}, skor, benar, total, pastRecord ? (pastRecord.rincian || []) : []);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
           alert("Soal belum tersedia.");
@@ -2248,11 +2255,46 @@
       }
     }
 
-    function showReviewMode(subtesNama, soalList, answers, skor, benar, total) {
+    let reviewAdaBobot = false;
+
+    // Nilai per subtes (Asesmen/Tryout) + estimasi skala UTBK
+    function renderResultRincian(rincian, skor) {
+      const box = document.getElementById('resultRincian');
+      if (!box) return;
+      if (!Array.isArray(rincian) || rincian.length < 2) {
+        box.classList.add('hidden');
+        box.innerHTML = "";
+        return;
+      }
+      const est = Math.round(200 + (Number(skor) || 0) * 6);
+      const warna = n => n >= 70 ? 'bg-bbtTeal' : (n >= 40 ? 'bg-bbtGold' : 'bg-red-500');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="font-extrabold text-sm text-navyDark">Nilai per subtes</p>
+          <span class="text-[11px] font-bold text-amber-800 bg-bbtGoldLight border border-bbtGold/40 px-2.5 py-1 rounded-lg">Estimasi skala UTBK: <b>${est}</b> <span class="font-semibold">(200–800)</span></span>
+        </div>
+        ${rincian.map(r => `
+          <div>
+            <div class="flex items-center justify-between text-xs font-bold text-navyDark mb-1">
+              <span class="min-w-0 pr-2">${escapeHtml(r.subtes)}</span>
+              <span class="shrink-0">${escapeHtml(r.skor)} <span class="text-slateText font-semibold">(${escapeHtml(r.benar)}/${escapeHtml(r.total)} benar)</span></span>
+            </div>
+            <div class="h-2 w-full bg-slateLight rounded-full overflow-hidden"><div class="h-full ${warna(Number(r.skor) || 0)} rounded-full" style="width: ${Math.max(0, Math.min(100, Number(r.skor) || 0))}%"></div></div>
+          </div>`).join('')}
+        <p class="text-[11px] text-slateText font-medium leading-relaxed">Skor akhir adalah rata-rata nilai semua subtes. Estimasi skala UTBK hanya perkiraan kasar: UTBK asli memakai IRT dengan parameter yang tidak dipublikasikan.</p>
+      `;
+    }
+
+    function showReviewMode(subtesNama, soalList, answers, skor, benar, total, rincian) {
       reviewSubtesNama = subtesNama;
       reviewSoalList = soalList;
       reviewAnswersList = answers || {};
       reviewIndex = 0;
+      reviewAdaBobot = new Set((soalList || []).map(q => Number(q.bobot) || 1)).size > 1;
+      const catatan = document.getElementById('resultBobotNote');
+      if (catatan) catatan.classList.toggle('hidden', !reviewAdaBobot);
+      renderResultRincian(rincian, skor);
 
       document.getElementById('dashboardSection').classList.add('hidden');
       document.getElementById('quizSection').classList.add('hidden');
@@ -2287,6 +2329,11 @@
       const isCorrect = userAns === q.kunci;
 
       document.getElementById('reviewCurrentNo').innerText = reviewIndex + 1;
+      const bobotEl = document.getElementById('reviewBobot');
+      if (bobotEl) {
+        const b = Number(q.bobot) || 1;
+        bobotEl.innerText = reviewAdaBobot ? `Tingkat ${b <= 1 ? 'mudah' : (b <= 2 ? 'sedang' : 'sulit')} • bobot ${b}` : "";
+      }
       document.getElementById('reviewQuestionText').innerHTML = formatFormattedText(q.pertanyaan);
       document.getElementById('reviewExplanationText').innerHTML = formatFormattedText(q.pembahasan);
 
