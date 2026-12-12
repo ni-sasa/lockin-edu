@@ -367,14 +367,14 @@
               <i class="fa-solid fa-chevron-down text-slateText text-xs chev"></i>
             </summary>
             <div class="px-4 sm:px-5 pb-4 sm:pb-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slateBlue font-medium">
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 1:</b> Pengetahuan Kuantitatif + Asesmen Awal</div>
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 2:</b> Penalaran Matematika</div>
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 3:</b> Penalaran Umum</div>
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 4:</b> Literasi Bahasa Indonesia</div>
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 5:</b> Literasi Bahasa Inggris</div>
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 6:</b> Pengetahuan & Pemahaman Umum</div>
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtTealDark">Minggu 7:</b> Pemahaman Bacaan & Menulis + Tryout Penuh</div>
-              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-amber-600">Minggu 8:</b> Pemantapan Akhir & Pembahasan</div>
+              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 1:</b> Penalaran Umum (PU) <span class="text-slateText">• Online</span></div>
+              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 2:</b> Pengetahuan & Pemahaman Umum (PPU) <span class="text-slateText">• Online</span></div>
+              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 3:</b> Pemahaman Bacaan & Menulis (PBM) <span class="text-slateText">• Online</span></div>
+              <div class="p-3.5 bg-bbtGoldLight rounded-xl border border-bbtGold/40"><b class="text-amber-700">Minggu 4:</b> Pengetahuan Kuantitatif (PKU) <span class="text-amber-800 font-bold">• Offline di Kota Cimahi</span></div>
+              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 5:</b> Literasi dalam Bahasa Indonesia (LBI) <span class="text-slateText">• Online</span></div>
+              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 6:</b> Literasi dalam Bahasa Inggris (LBE) <span class="text-slateText">• Online</span></div>
+              <div class="p-3.5 bg-creamWhite rounded-xl border border-slateSubtle"><b class="text-bbtBlue">Minggu 7:</b> Penalaran Matematika (PMT) <span class="text-slateText">• Online</span></div>
+              <div class="p-3.5 bg-bbtGoldLight rounded-xl border border-bbtGold/40"><b class="text-amber-700">Minggu 8:</b> Review Strategi & Bedah Soal Final <span class="text-amber-800 font-bold">• Offline di Kota Cimahi</span></div>
             </div>
           </details>
         </div>
@@ -447,7 +447,7 @@
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-xl font-black font-poppins text-navyDark">Live Belajar Bersama Tutor</h3>
-              <p class="text-xs text-slateText mt-0.5">Sesi Tatap Muka Zoom: Kupas Tuntas Soal Susah, Trik Cepat & Review PPT.</p>
+              <p class="text-xs text-slateText mt-0.5">Sesi online (Zoom) dan tatap muka: kupas tuntas soal susah, trik cepat, dan review materi.</p>
             </div>
             <span class="px-3 py-1 rounded-full bg-bbtTealLight text-teal-800 font-bold text-xs flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-bbtTeal animate-pulse"></span> Sesi Live
@@ -1597,24 +1597,36 @@
 
         const statusLower = String(s.status || '').toLowerCase();
         const isSelesai = statusLower === 'selesai' || (!s.linkZoom && s.linkRekaman);
+        const isOffline = String(s.mode || '').trim().toLowerCase() === 'offline';
+
+        // Hanya alamat http(s) yang dipakai sebagai tautan
+        const urlAman = u => /^https?:\/\//i.test(String(u || '').trim()) ? escapeHtml(String(u).trim()) : "";
+        const linkRekaman = urlAman(s.linkRekaman);
+        const linkZoom = urlAman(s.linkZoom);
 
         let actionHTML = "";
         if (isSelesai) {
-          if (s.linkRekaman) {
+          if (linkRekaman) {
             actionHTML = `
-              <a href="${s.linkRekaman}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-bbtTeal hover:bg-bbtTealDark px-5 py-2.5 rounded-xl text-xs font-extrabold text-white transition">
+              <a href="${linkRekaman}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-bbtTeal hover:bg-bbtTealDark px-5 py-2.5 rounded-xl text-xs font-extrabold text-white transition">
                 <i class="fa-solid fa-circle-play"></i> Lihat Rekaman Kelas
               </a>`;
-          } else {
+          } else if (!isOffline) {
             actionHTML = `
               <button type="button" disabled class="w-full sm:w-auto bg-slateLight text-slateText px-5 py-2.5 rounded-xl text-xs font-bold cursor-not-allowed">
                 Rekaman Sedang Diproses
               </button>`;
           }
+        } else if (isOffline) {
+          // Sesi tatap muka: tidak ada Zoom, tampilkan lokasinya
+          actionHTML = `
+            <div class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-bbtGoldLight text-amber-900 border border-bbtGold/40 px-5 py-2.5 rounded-xl text-xs font-extrabold">
+              <i class="fa-solid fa-location-dot"></i> Tatap muka${s.lokasi ? ' di ' + escapeHtml(s.lokasi) : ''}
+            </div>`;
         } else {
-          if (s.linkZoom) {
+          if (linkZoom) {
             actionHTML = `
-              <a href="${s.linkZoom}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-bbtBlue hover:bg-bbtBlueDark px-5 py-2.5 rounded-xl text-xs font-extrabold text-white transition">
+              <a href="${linkZoom}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-bbtBlue hover:bg-bbtBlueDark px-5 py-2.5 rounded-xl text-xs font-extrabold text-white transition">
                 <i class="fa-solid fa-video"></i> Join Kelas (Zoom)
               </a>`;
           } else {
@@ -1627,12 +1639,13 @@
 
         div.innerHTML = `
           <div>
-            <div class="flex items-center gap-2 mb-1">
-              <span class="text-[10px] font-extrabold uppercase bg-bbtBlueLight text-bbtBlue px-2.5 py-0.5 rounded-md">${s.week}</span>
-              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-md ${isSelesai ? 'bg-bbtTealLight text-teal-800' : 'bg-bbtGoldLight text-amber-800'}">${s.status}</span>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="text-[10px] font-extrabold uppercase bg-bbtBlueLight text-bbtBlue px-2.5 py-0.5 rounded-md">${escapeHtml(s.week)}</span>
+              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-md ${isSelesai ? 'bg-bbtTealLight text-teal-800' : 'bg-bbtGoldLight text-amber-800'}">${escapeHtml(s.status)}</span>
+              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-md ${isOffline ? 'bg-amber-100 text-amber-900' : 'bg-slateLight text-slateText'}">${isOffline ? 'Offline' : 'Online'}</span>
             </div>
-            <h4 class="font-extrabold text-navyDark text-base">${s.topik}</h4>
-            <p class="text-xs text-slateText mt-0.5"><i class="fa-regular fa-clock mr-1"></i> ${s.jadwal}</p>
+            <h4 class="font-extrabold text-navyDark text-base">${escapeHtml(s.topik)}</h4>
+            <p class="text-xs text-slateText mt-0.5"><i class="fa-regular fa-clock mr-1"></i> ${escapeHtml(s.jadwal)}</p>
           </div>
           <div class="w-full sm:w-auto">
             ${actionHTML}
