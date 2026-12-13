@@ -51,6 +51,10 @@
     /* Rata kiri: lebih mudah dibaca di layar sempit (justify membuat jarak antar kata melebar) */
     .justify-text { text-align: justify; text-justify: inter-word; overflow-wrap: break-word; word-break: normal; hyphens: auto; -webkit-hyphens: auto; }
     .justify-text p { text-align: justify; }
+    /* Pilihan jawaban sempit: rata kiri di HP supaya jarak antar kata tidak melebar, justify di layar lebar */
+    .opt-text { text-align: left; overflow-wrap: anywhere; }
+    @media (min-width: 640px) { .opt-text { text-align: justify; text-justify: inter-word; hyphens: auto; -webkit-hyphens: auto; } }
+    #quizSwipeArea { touch-action: pan-y; }
     .clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     html { scroll-behavior: smooth; }
     button, a { -webkit-tap-highlight-color: transparent; }
@@ -727,7 +731,15 @@
       </div>
 
       <!-- Soal dan pilihan jawaban -->
-      <div class="mt-4 space-y-4 pb-28">
+      <div id="quizSwipeArea" class="mt-4 space-y-4 pb-28">
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" id="btnFlag" onclick="toggleFlag()" aria-pressed="false" class="h-10 px-3.5 rounded-xl border-2 border-slateSubtle bg-white text-slateText hover:border-bbtGold text-xs font-extrabold flex items-center gap-2 cursor-pointer transition">
+            <i class="fa-regular fa-flag"></i><span id="btnFlagText">Tandai ragu</span>
+          </button>
+          <button type="button" onclick="openReportModal('kuis')" class="h-10 px-3.5 rounded-xl text-slateText hover:text-red-600 hover:bg-red-50 text-xs font-bold flex items-center gap-2 cursor-pointer transition">
+            <i class="fa-regular fa-circle-question"></i><span>Lapor soal</span>
+          </button>
+        </div>
         <div class="bg-white p-4 sm:p-6 rounded-3xl border border-slateSubtle shadow-card flex flex-col gap-3 min-h-[120px]">
           <img id="quizQuestionImage" src="" alt="Gambar Soal" class="hidden max-h-72 mx-auto rounded-xl border border-slateSubtle object-contain">
           <div id="quizQuestion" class="text-base text-navyDark leading-7 font-semibold justify-text space-y-3">
@@ -768,6 +780,7 @@
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-bbtBlue"></span> Sudah dijawab</span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded border border-slate-300 bg-creamWhite"></span> Belum dijawab</span>
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded ring-2 ring-bbtGold bg-bbtBlueLight"></span> Soal ini</span>
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-flag text-bbtGold text-[10px]"></i> Ragu-ragu</span>
           </div>
           <div id="quizSheetActions" class="mt-4 flex flex-col-reverse sm:flex-row gap-2.5"></div>
         </div>
@@ -833,6 +846,9 @@
           </h4>
           <div id="reviewExplanationText" class="text-[15px] font-medium leading-7 justify-text space-y-2 text-slateBlue">-</div>
         </div>
+        <button type="button" onclick="openReportModal('pembahasan')" class="w-full h-11 rounded-xl border border-slateSubtle bg-white hover:border-red-300 hover:bg-red-50 text-slateText hover:text-red-600 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition">
+          <i class="fa-regular fa-circle-question"></i> Soal atau pembahasan ini bermasalah? Laporkan
+        </button>
       </div>
 
       <!-- Bilah aksi di bawah layar -->
@@ -856,6 +872,27 @@
   <footer id="appFooter" class="text-center px-4 py-5 pb-24 md:pb-5 border-t border-slateSubtle text-[11px] text-slateText bg-white">
     &copy; 2026 <strong class="text-navyDark">LockIn Edu</strong> × <strong class="text-bbtBlue">Beasiswa Bantu Teman Indonesia</strong>. All rights reserved. Focus. Master. Conquer.
   </footer>
+
+  <!-- Lapor soal -->
+  <div id="reportModal" class="hidden fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4" style="background: rgba(15, 23, 42, 0.55);" onclick="if (event.target === this) closeReportModal()">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl" style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+      <div class="flex items-center justify-between gap-3">
+        <h4 id="reportTitle" class="font-poppins font-extrabold text-base text-navyDark">Laporkan soal ini</h4>
+        <button type="button" onclick="closeReportModal()" aria-label="Tutup" class="w-10 h-10 rounded-full bg-slateLight text-slateText hover:text-navyDark flex items-center justify-center cursor-pointer">✕</button>
+      </div>
+      <p id="reportSoalInfo" class="text-xs font-semibold text-slateText mt-1"></p>
+      <p class="text-xs font-bold text-navyDark mt-4 mb-2">Apa masalahnya?</p>
+      <div id="reportReasons" class="space-y-2"></div>
+      <label for="reportNote" class="block text-xs font-bold text-navyDark mt-4 mb-1.5">Catatan tambahan <span class="text-slateText font-semibold">(boleh dikosongkan)</span></label>
+      <textarea id="reportNote" rows="3" maxlength="300" placeholder="Contoh: pilihan D dan E sama persis" class="w-full rounded-xl border border-slateSubtle bg-creamWhite px-3.5 py-3 text-sm font-semibold text-navyDark focus:border-bbtBlue focus:outline-none"></textarea>
+      <p id="reportError" class="hidden text-xs font-bold text-red-600 mt-2"></p>
+      <div class="mt-4 flex flex-col-reverse sm:flex-row gap-2.5">
+        <button type="button" onclick="closeReportModal()" class="sm:flex-1 h-12 rounded-xl bg-slateLight hover:bg-slateSubtle text-navyDark font-bold text-sm cursor-pointer">Batal</button>
+        <button type="button" id="btnReportSend" onclick="sendReport()" class="sm:flex-1 h-12 rounded-xl bg-bbtBlue hover:bg-bbtBlueDark text-white font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"><i class="fa-solid fa-paper-plane"></i> Kirim laporan</button>
+      </div>
+    </div>
+  </div>
+  <div id="appToast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-[120] max-w-[90vw] bg-navyDark text-white text-sm font-bold px-4 py-3 rounded-2xl shadow-2xl text-center" role="status"></div>
 
   <!-- Layar status saat jawaban tes sedang dikirim/disimpan -->
   <div id="submitOverlay" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-6" style="background: rgba(15, 23, 42, 0.6);" role="status" aria-live="polite">
@@ -917,6 +954,7 @@
 
     let currentSoalList = [];
     let userAnswers = {};
+    let flagged = {}; // soal yang ditandai ragu-ragu: { indeks: true }
     let currentIndex = 0;
     let timerInterval = null;
     let targetEndTime = 0;
@@ -1888,6 +1926,7 @@
             currentSoalList = result.soal;
             currentIndex = 0;
             userAnswers = {};
+            flagged = {};
             targetEndTime = new Date().getTime() + (durasiMenit * 60 * 1000);
             activeQuizSubtes = subtes;
             activeQuizDurasi = durasiMenit;
@@ -1919,6 +1958,7 @@
         subtes: activeQuizSubtes,
         soalList: currentSoalList,
         answers: userAnswers,
+        flagged: flagged,
         currentIndex: currentIndex,
         targetEndTime: targetEndTime,
         quizStartTime: quizStartTime ? quizStartTime.getTime() : new Date().getTime(),
@@ -1940,6 +1980,7 @@
           activeQuizSubtes = savedQuiz.subtes;
           currentSoalList = savedQuiz.soalList;
           userAnswers = savedQuiz.answers || {};
+          flagged = savedQuiz.flagged || {};
           currentIndex = savedQuiz.currentIndex || 0;
           targetEndTime = savedQuiz.targetEndTime;
           quizStartTime = savedQuiz.quizStartTime ? new Date(savedQuiz.quizStartTime) : new Date();
@@ -1959,6 +2000,7 @@
         activeQuizSubtes = savedQuiz.subtes;
         currentSoalList = savedQuiz.soalList;
         userAnswers = savedQuiz.answers || {};
+        flagged = savedQuiz.flagged || {};
         currentIndex = savedQuiz.currentIndex || 0;
         targetEndTime = savedQuiz.targetEndTime;
         quizStartTime = savedQuiz.quizStartTime ? new Date(savedQuiz.quizStartTime) : new Date();
@@ -2056,7 +2098,7 @@
           btn.onclick = () => selectOption(optKey);
           btn.innerHTML = `
             <span class="w-9 h-9 rounded-xl ${isSelected ? 'bg-bbtBlue text-white' : 'bg-slateLight text-navyDark'} flex items-center justify-center font-bold text-sm shrink-0">${optKey}</span>
-            <span class="justify-text flex-1 leading-snug">${escapeHtml(q.options[optKey])}</span>
+            <span class="opt-text flex-1 leading-snug">${escapeHtml(q.options[optKey])}</span>
             ${isSelected ? '<i class="fa-solid fa-circle-check text-bbtBlue text-lg shrink-0"></i>' : ''}
           `;
           optsBox.appendChild(btn);
@@ -2078,9 +2120,152 @@
       document.getElementById('quizAnsweredCount').innerText = terjawab;
       document.getElementById('quizProgressBar').style.width = Math.round((terjawab / total) * 100) + '%';
 
+      const fl = !!flagged[currentIndex];
+      const btnFlag = document.getElementById('btnFlag');
+      if (btnFlag) {
+        btnFlag.setAttribute('aria-pressed', fl ? 'true' : 'false');
+        btnFlag.className = `h-10 px-3.5 rounded-xl border-2 text-xs font-extrabold flex items-center gap-2 cursor-pointer transition ${fl ? 'border-bbtGold bg-bbtGoldLight text-amber-700' : 'border-slateSubtle bg-white text-slateText hover:border-bbtGold'}`;
+        btnFlag.querySelector('i').className = fl ? 'fa-solid fa-flag' : 'fa-regular fa-flag';
+        document.getElementById('btnFlagText').innerText = fl ? 'Ragu-ragu' : 'Tandai ragu';
+      }
+
       renderNumberGrid();
       saveActiveSession();
     }
+
+    // ===== Lapor soal =====
+    let reportCtx = null;
+    const ALASAN_KUIS = [
+      ['Soal tidak jelas / aneh', 'fa-circle-question'],
+      ['Pilihan jawaban tidak muncul / kurang', 'fa-list'],
+      ['Gambar atau tabel tidak muncul', 'fa-image'],
+      ['Soal terpotong / tulisan rusak', 'fa-scissors'],
+      ['Lainnya', 'fa-ellipsis']
+    ];
+    const ALASAN_REVIEW = [
+      ['Kunci jawaban salah', 'fa-key'],
+      ['Kunci jawaban tidak ada', 'fa-ban'],
+      ['Pembahasan salah / tidak sesuai', 'fa-lightbulb'],
+      ['Pembahasan tidak jelas / kosong', 'fa-comment-slash'],
+      ['Soal atau pilihan jawaban bermasalah', 'fa-circle-question'],
+      ['Lainnya', 'fa-ellipsis']
+    ];
+
+    function showToast(msg) {
+      const el = document.getElementById('appToast');
+      if (!el) return;
+      el.innerText = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function openReportModal(mode) {
+      const inReview = mode === 'pembahasan';
+      const list = inReview ? reviewSoalList : currentSoalList;
+      const idx = inReview ? reviewIndex : currentIndex;
+      const q = list && list[idx];
+      if (!q) return;
+      const seksi = seksiPaket(list);
+      const s = seksi ? seksi.find(x => idx >= x.mulai && idx <= x.akhir) : null;
+      reportCtx = { mode: inReview ? 'pembahasan' : 'kuis', soalId: q.id, packId: q.packId || '', subtes: q.subtes || '', alasan: '' };
+      document.getElementById('reportSoalInfo').innerText = s
+        ? `${s.kode} • ${s.nama} • soal ${idx - s.mulai + 1} dari ${s.akhir - s.mulai + 1}`
+        : `${q.subtes || 'Soal'} • nomor ${idx + 1}`;
+      const box = document.getElementById('reportReasons');
+      box.innerHTML = '';
+      (inReview ? ALASAN_REVIEW : ALASAN_KUIS).forEach(([teks, ikon]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-pressed', 'false');
+        b.className = 'w-full text-left px-3.5 py-3 rounded-xl border-2 border-slateSubtle bg-white text-sm font-bold text-navyDark flex items-center gap-3 cursor-pointer transition hover:border-bbtBlue/50';
+        b.innerHTML = `<i class="fa-solid ${ikon} text-slateText w-4 text-center"></i><span class="flex-1">${escapeHtml(teks)}</span>`;
+        b.onclick = () => {
+          reportCtx.alasan = teks;
+          box.querySelectorAll('button').forEach(x => {
+            const on = x === b;
+            x.setAttribute('aria-pressed', on ? 'true' : 'false');
+            x.classList.toggle('border-bbtBlue', on);
+            x.classList.toggle('bg-bbtBlueLight', on);
+            x.classList.toggle('border-slateSubtle', !on);
+            x.classList.toggle('bg-white', !on);
+          });
+          document.getElementById('reportError').classList.add('hidden');
+        };
+        box.appendChild(b);
+      });
+      document.getElementById('reportNote').value = '';
+      document.getElementById('reportError').classList.add('hidden');
+      const send = document.getElementById('btnReportSend');
+      send.disabled = false;
+      send.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim laporan';
+      document.getElementById('reportModal').classList.remove('hidden');
+    }
+
+    function closeReportModal() {
+      const m = document.getElementById('reportModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    async function sendReport() {
+      if (!reportCtx) return;
+      const err = document.getElementById('reportError');
+      if (!reportCtx.alasan) {
+        err.innerText = 'Pilih dulu masalahnya ya.';
+        err.classList.remove('hidden');
+        return;
+      }
+      const send = document.getElementById('btnReportSend');
+      send.disabled = true;
+      send.innerHTML = '<i class="fa-solid fa-spinner animate-spin"></i> Mengirim...';
+      try {
+        const r = await api('laporSoal', {
+          soalId: reportCtx.soalId, packId: reportCtx.packId, subtes: reportCtx.subtes,
+          alasan: reportCtx.alasan, catatan: document.getElementById('reportNote').value.trim(),
+          konteks: reportCtx.mode
+        });
+        if (r && (r.status === 'saved' || r.status === 'duplicate')) {
+          closeReportModal();
+          showToast(r.status === 'duplicate' ? 'Laporan ini sudah pernah kamu kirim. Terima kasih!' : 'Laporan terkirim. Terima kasih sudah membantu!');
+        } else if (r && r.status === 'limit') {
+          err.innerText = 'Kamu sudah banyak mengirim laporan hari ini. Coba lagi besok ya.';
+          err.classList.remove('hidden');
+          send.disabled = false; send.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim laporan';
+        } else {
+          throw new Error('gagal');
+        }
+      } catch (e) {
+        err.innerText = 'Laporan belum terkirim. Periksa koneksi internetmu lalu coba lagi.';
+        err.classList.remove('hidden');
+        send.disabled = false; send.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Kirim laporan';
+      }
+    }
+
+    function toggleFlag() {
+      if (flagged[currentIndex]) delete flagged[currentIndex]; else flagged[currentIndex] = true;
+      renderQuestion();
+    }
+
+    // Geser kiri = soal berikutnya, geser kanan = soal sebelumnya
+    (function () {
+      let sx = 0, sy = 0, st = 0, aktif = false;
+      const area = () => document.getElementById('quizSwipeArea');
+      document.addEventListener('touchstart', function (e) {
+        const a = area();
+        const sheet = document.getElementById('quizSheet');
+        aktif = !!(a && a.contains(e.target) && !(sheet && !sheet.classList.contains('hidden')) && e.touches.length === 1);
+        if (!aktif) return;
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+      }, { passive: true });
+      document.addEventListener('touchend', function (e) {
+        if (!aktif) return;
+        aktif = false;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - sx, dy = t.clientY - sy;
+        if (Date.now() - st > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+        if (dx < 0) nextQuestion(); else prevQuestion();
+      }, { passive: true });
+    })();
 
     // Lembar "Daftar soal" (mode nav) dan "cek sebelum mengumpulkan" (mode finish)
     let quizSheetMode = 'nav';
@@ -2123,6 +2308,10 @@
         `;
       }
 
+      const raguN = Object.keys(flagged).filter(k => flagged[k]).length;
+      if (raguN > 0 && quizSheetMode === 'finish') info.innerText += ` ${raguN} soal masih kamu tandai ragu-ragu (ikon bendera kuning).`;
+      else if (raguN > 0) info.innerText += ` ${raguN} soal ditandai ragu-ragu.`;
+
       renderNumberGrid();
       document.getElementById('quizSheet').classList.remove('hidden');
     }
@@ -2150,11 +2339,18 @@
         if (isAnswered) btnClass = "bg-bbtBlue text-white font-bold border-bbtBlue";
         if (isCurrent) btnClass += " ring-2 ring-bbtGold border-bbtGold font-bold";
 
+        const ragu = !!flagged[idx];
         const btn = document.createElement('button');
         btn.type = "button";
-        btn.setAttribute('aria-label', `${seksi ? 'Soal ' + label + ' subtes ' + seksi.find(s => idx >= s.mulai && idx <= s.akhir).nama : 'Soal ' + label}${isAnswered ? ', sudah dijawab' : ', belum dijawab'}`);
-        btn.className = `h-11 w-full rounded-xl text-sm font-bold border flex items-center justify-center transition cursor-pointer ${btnClass}`;
+        btn.setAttribute('aria-label', `${seksi ? 'Soal ' + label + ' subtes ' + seksi.find(s => idx >= s.mulai && idx <= s.akhir).nama : 'Soal ' + label}${isAnswered ? ', sudah dijawab' : ', belum dijawab'}${ragu ? ', ditandai ragu-ragu' : ''}`);
+        btn.className = `relative h-11 w-full rounded-xl text-sm font-bold border flex items-center justify-center transition cursor-pointer ${btnClass}`;
         btn.innerText = label;
+        if (ragu) {
+          const b = document.createElement('span');
+          b.className = 'absolute -top-1 -right-1 w-4 h-4 rounded-full bg-bbtGold text-white flex items-center justify-center text-[8px] border-2 border-white';
+          b.innerHTML = '<i class="fa-solid fa-flag"></i>';
+          btn.appendChild(b);
+        }
         btn.onclick = () => jumpToQuestion(idx);
         return btn;
       };
@@ -2571,7 +2767,7 @@
           div.className = `w-full text-left px-4 py-3 rounded-2xl border-2 text-[15px] font-semibold flex flex-wrap items-center gap-x-3.5 gap-y-1.5 ${optionStyle}`;
           div.innerHTML = `
             <span class="w-9 h-9 rounded-xl ${isKeyChoice ? 'bg-bbtTeal text-white' : (isUserChoice ? 'bg-red-600 text-white' : 'bg-slateLight text-navyDark')} flex items-center justify-center font-bold text-sm shrink-0">${optKey}</span>
-            <span class="justify-text flex-1 min-w-[8rem] leading-snug">${escapeHtml(q.options[optKey])}</span>
+            <span class="opt-text flex-1 min-w-[8rem] leading-snug">${escapeHtml(q.options[optKey])}</span>
             ${badgeText}
           `;
           optsBox.appendChild(div);
