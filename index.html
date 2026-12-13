@@ -89,6 +89,9 @@
       </div>
 
       <div id="userBadge" class="hidden flex items-center gap-2 shrink-0">
+        <button type="button" id="btnAdmin" onclick="openAdmin()" class="hidden h-11 px-3.5 rounded-full bg-navyDark text-white hover:bg-slateBlue text-xs font-extrabold items-center gap-2 cursor-pointer transition">
+          <i class="fa-solid fa-user-shield"></i><span class="hidden sm:inline">Admin</span>
+        </button>
         <button type="button" onclick="openProfileModal()" aria-label="Profil saya" class="flex items-center gap-2 bg-slateLight hover:bg-bbtBlueLight pl-1.5 pr-1.5 sm:pr-3.5 py-1.5 rounded-full border border-slateSubtle transition cursor-pointer">
           <span id="navAvatar" class="w-8 h-8 rounded-full bg-bbtBlue text-white flex items-center justify-center text-sm font-extrabold">S</span>
           <span id="navUserName" class="hidden sm:inline text-sm font-extrabold text-navyDark max-w-[10rem] truncate">Siswa</span>
@@ -867,6 +870,35 @@
       </div>
     </div>
 
+    <!-- 8. PANEL ADMIN (hanya melihat) -->
+    <div id="adminSection" class="hidden max-w-5xl mx-auto space-y-4 pb-24">
+      <div class="flex items-center gap-3">
+        <button type="button" onclick="closeAdmin()" aria-label="Kembali" class="w-11 h-11 rounded-xl bg-white border border-slateSubtle hover:border-bbtBlue text-navyDark flex items-center justify-center shrink-0 cursor-pointer"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="min-w-0">
+          <h2 class="font-poppins font-black text-lg text-navyDark leading-tight">Panel Admin</h2>
+          <p class="text-[11px] font-semibold text-slateText">Hanya melihat data. Perubahan dilakukan langsung di spreadsheet.</p>
+        </div>
+        <button type="button" onclick="muatAdminTab(adminTabAktif, true)" aria-label="Muat ulang" title="Muat ulang" class="ml-auto w-11 h-11 rounded-xl bg-white border border-slateSubtle hover:border-bbtBlue text-bbtBlue flex items-center justify-center shrink-0 cursor-pointer"><i class="fa-solid fa-rotate"></i></button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slateSubtle" role="tablist">
+        <button type="button" data-atab="ringkasan" onclick="muatAdminTab('ringkasan')" class="atab-btn h-11 rounded-xl text-xs font-extrabold cursor-pointer">Ringkasan</button>
+        <button type="button" data-atab="siswa" onclick="muatAdminTab('siswa')" class="atab-btn h-11 rounded-xl text-xs font-extrabold cursor-pointer">Siswa</button>
+        <button type="button" data-atab="laporan" onclick="muatAdminTab('laporan')" class="atab-btn h-11 rounded-xl text-xs font-extrabold cursor-pointer">Laporan Soal <span id="atabLaporanBadge" class="hidden ml-1 bg-red-500 text-white rounded-full px-1.5 py-0.5 text-[10px]"></span></button>
+      </div>
+      <div id="adminBody" class="space-y-4"></div>
+    </div>
+
+    <!-- Detail siswa (admin) -->
+    <div id="adminDetailModal" class="hidden fixed inset-0 z-[80] flex items-end sm:items-center justify-center sm:p-4" style="background: rgba(15, 23, 42, 0.55);" onclick="if (event.target === this) closeAdminDetail()">
+      <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl" style="padding-bottom: max(1.25rem, env(safe-area-inset-bottom));">
+        <div class="flex items-center justify-between gap-3">
+          <h4 id="adminDetailNama" class="font-poppins font-extrabold text-base text-navyDark truncate">Siswa</h4>
+          <button type="button" onclick="closeAdminDetail()" aria-label="Tutup" class="w-10 h-10 rounded-full bg-slateLight text-slateText hover:text-navyDark flex items-center justify-center cursor-pointer shrink-0">✕</button>
+        </div>
+        <div id="adminDetailBody" class="mt-3 space-y-4"></div>
+      </div>
+    </div>
+
   </main>
 
   <footer id="appFooter" class="text-center px-4 py-5 pb-24 md:pb-5 border-t border-slateSubtle text-[11px] text-slateText bg-white">
@@ -1473,6 +1505,10 @@
       document.getElementById('quizSection').classList.add('hidden');
       document.getElementById('resultSection').classList.add('hidden');
       document.getElementById('userBadge').classList.remove('hidden');
+      const adm = document.getElementById('adminSection');
+      if (adm) adm.classList.add('hidden');
+      const btnAdm = document.getElementById('btnAdmin');
+      if (btnAdm) { btnAdm.classList.toggle('hidden', currentUser.role !== 'admin'); btnAdm.classList.toggle('flex', currentUser.role === 'admin'); }
 
       document.getElementById('navUserName').innerText = currentUser.nama || "Siswa";
       document.getElementById('navAvatar').innerText = String(currentUser.nama || "S").trim().charAt(0).toUpperCase() || "S";
@@ -2131,6 +2167,270 @@
 
       renderNumberGrid();
       saveActiveSession();
+    }
+
+    // ===== Panel admin (hanya melihat). Server tetap mengecek role di setiap permintaan. =====
+    let adminTabAktif = 'ringkasan';
+    let adminSiswaData = [];
+    let adminLaporanData = [];
+    let adminLaporanFilter = 'Semua';
+    let adminCari = '';
+    let adminUrut = 'nama';
+
+    function openAdmin() {
+      if (!currentUser || currentUser.role !== 'admin') return;
+      ['dashboardSection', 'quizSection', 'resultSection', 'authSection', 'profileSection'].forEach(i => {
+        const e = document.getElementById(i); if (e) e.classList.add('hidden');
+      });
+      document.getElementById('adminSection').classList.remove('hidden');
+      setFocusMode(false);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      muatAdminTab('ringkasan');
+    }
+
+    function closeAdmin() {
+      closeAdminDetail();
+      showDashboard();
+    }
+
+    function adminDitolak() {
+      if (currentUser) currentUser.role = 'siswa';
+      try { localStorage.setItem('lockin_user', JSON.stringify(currentUser)); } catch (e) {}
+      showToast('Akses admin tidak diizinkan untuk akun ini.');
+      closeAdmin();
+    }
+
+    function setAdminTabUI(tab) {
+      adminTabAktif = tab;
+      document.querySelectorAll('.atab-btn').forEach(b => {
+        const on = b.dataset.atab === tab;
+        b.className = `atab-btn h-11 rounded-xl text-xs font-extrabold cursor-pointer transition ${on ? 'bg-bbtBlue text-white' : 'text-slateText hover:bg-bbtBlueLight hover:text-bbtBlue'}`;
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+
+    function adminLoading(teks) {
+      document.getElementById('adminBody').innerHTML = `<div class="bg-white rounded-3xl border border-slateSubtle shadow-card p-8 text-center text-bbtBlue font-bold text-sm"><i class="fa-solid fa-spinner animate-spin mr-2"></i>${escapeHtml(teks || 'Memuat data...')}</div>`;
+    }
+
+    function adminGagal(tab) {
+      document.getElementById('adminBody').innerHTML = `<div class="bg-white rounded-3xl border border-slateSubtle shadow-card p-8 text-center"><p class="text-sm font-bold text-red-600">Data belum bisa dimuat.</p><p class="text-xs font-semibold text-slateText mt-1">Periksa koneksi internetmu lalu coba lagi.</p><button type="button" onclick="muatAdminTab('${tab}', true)" class="mt-4 h-11 px-5 rounded-xl bg-bbtBlue text-white font-bold text-sm cursor-pointer">Coba lagi</button></div>`;
+    }
+
+    async function muatAdminTab(tab, paksa) {
+      setAdminTabUI(tab);
+      adminLoading();
+      try {
+        if (tab === 'ringkasan') {
+          const r = await api('adminRingkasan');
+          if (r.status === 'forbidden') return adminDitolak();
+          if (r.status !== 'success') throw new Error('gagal');
+          if (adminTabAktif === 'ringkasan') renderAdminRingkasan(r);
+        } else if (tab === 'siswa') {
+          if (paksa || !adminSiswaData.length) {
+            const r = await api('adminSiswa');
+            if (r.status === 'forbidden') return adminDitolak();
+            if (r.status !== 'success') throw new Error('gagal');
+            adminSiswaData = r.siswa || [];
+          }
+          if (adminTabAktif === 'siswa') renderAdminSiswa();
+        } else {
+          const r = await api('adminLaporan');
+          if (r.status === 'forbidden') return adminDitolak();
+          if (r.status !== 'success') throw new Error('gagal');
+          adminLaporanData = r.laporan || [];
+          if (adminTabAktif === 'laporan') renderAdminLaporan();
+        }
+      } catch (e) {
+        if (adminTabAktif === tab) adminGagal(tab);
+      }
+    }
+
+    function adminKartu(ikon, warna, angka, label) {
+      return `<div class="bg-white rounded-2xl border border-slateSubtle shadow-card p-4">
+        <div class="w-9 h-9 rounded-xl ${warna} flex items-center justify-center text-sm mb-2"><i class="fa-solid ${ikon}"></i></div>
+        <p class="font-poppins font-black text-2xl text-navyDark leading-none">${escapeHtml(angka)}</p>
+        <p class="text-[11px] font-bold text-slateText mt-1">${escapeHtml(label)}</p></div>`;
+    }
+
+    function renderAdminRingkasan(r) {
+      const badge = document.getElementById('atabLaporanBadge');
+      if (badge) { badge.innerText = r.laporanBaru; badge.classList.toggle('hidden', !r.laporanBaru); }
+      const kat = Object.keys(r.perKategori || {}).map(k => `<span class="inline-flex items-center gap-1.5 bg-slateLight rounded-lg px-2.5 py-1.5 text-xs font-bold text-navyDark">${escapeHtml(k)} <b class="text-bbtBlue">${r.perKategori[k]}</b></span>`).join(' ');
+      const maks = Math.max(1, ...((r.paket || []).map(p => p.jumlah)));
+      const baris = (r.paket || []).map(p => `
+        <div class="py-3 border-b border-slateSubtle last:border-0">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0"><p class="text-sm font-extrabold text-navyDark leading-snug">${escapeHtml(p.subtes || p.paket)}</p>
+            <p class="text-[11px] font-semibold text-slateText">${escapeHtml(p.paket)} • ${escapeHtml(p.kategori)} • ${p.jumlah}x dikerjakan</p></div>
+            <span class="shrink-0 text-sm font-black ${p.rata >= 70 ? 'text-teal-600' : (p.rata >= 50 ? 'text-amber-600' : 'text-red-600')}">${p.rata}</span>
+          </div>
+          <div class="mt-1.5 h-1.5 bg-slateLight rounded-full overflow-hidden"><div class="h-full bg-bbtBlue rounded-full" style="width:${Math.round(p.jumlah / maks * 100)}%"></div></div>
+        </div>`).join('');
+      document.getElementById('adminBody').innerHTML = `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          ${adminKartu('fa-users', 'bg-bbtBlueLight text-bbtBlue', r.totalSiswa, 'Siswa terdaftar' + (r.baruMingguIni ? ` (+${r.baruMingguIni} minggu ini)` : ''))}
+          ${adminKartu('fa-bolt', 'bg-bbtGoldLight text-amber-600', r.aktifMingguIni, 'Aktif 7 hari terakhir')}
+          ${adminKartu('fa-clipboard-check', 'bg-bbtTealLight text-teal-700', r.totalTes, 'Tes selesai')}
+          ${adminKartu('fa-flag', 'bg-red-50 text-red-600', r.laporanBaru, 'Laporan soal baru')}
+        </div>
+        <div class="bg-white rounded-3xl border border-slateSubtle shadow-card p-4 sm:p-5">
+          <p class="text-xs font-extrabold text-bbtBlue uppercase tracking-wider mb-2">Tes selesai per jenis</p>
+          <div class="flex flex-wrap gap-2">${kat || '<span class="text-xs font-semibold text-slateText">Belum ada tes yang selesai.</span>'}</div>
+        </div>
+        <div class="bg-white rounded-3xl border border-slateSubtle shadow-card p-4 sm:p-5">
+          <p class="text-xs font-extrabold text-bbtBlue uppercase tracking-wider">Rata-rata skor per paket</p>
+          <p class="text-[11px] font-semibold text-slateText mb-1">Diurutkan dari yang paling sering dikerjakan.</p>
+          ${baris || '<p class="text-xs font-semibold text-slateText py-4">Belum ada data.</p>'}
+        </div>`;
+    }
+
+    function adminSiswaTersaring() {
+      const q = adminCari.trim().toLowerCase();
+      let list = adminSiswaData.filter(s => !q || [s.nama, s.email, s.asalSekolah, s.kelas, s.univ1, s.jurusan1, s.noWa].join(' ').toLowerCase().includes(q));
+      const cmp = {
+        nama: (a, b) => String(a.nama).localeCompare(String(b.nama), 'id'),
+        tes: (a, b) => b.jumlahTes - a.jumlahTes,
+        skor: (a, b) => (b.skorTerakhir == null ? -1 : b.skorTerakhir) - (a.skorTerakhir == null ? -1 : a.skorTerakhir)
+      }[adminUrut];
+      return list.sort(cmp);
+    }
+
+    function renderAdminSiswa() {
+      const body = document.getElementById('adminBody');
+      body.innerHTML = `
+        <div class="bg-white rounded-3xl border border-slateSubtle shadow-card p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <label class="relative flex-1"><span class="sr-only">Cari siswa</span>
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slateText text-sm"></i>
+              <input id="adminCari" type="search" value="${escapeHtml(adminCari)}" placeholder="Cari nama, email, sekolah, kampus..." class="w-full h-11 pl-10 pr-3 rounded-xl border border-slateSubtle bg-creamWhite text-sm font-semibold text-navyDark focus:border-bbtBlue focus:outline-none">
+            </label>
+            <select id="adminUrut" aria-label="Urutkan" class="h-11 rounded-xl border border-slateSubtle bg-creamWhite px-3 text-sm font-bold text-navyDark">
+              <option value="nama" ${adminUrut === 'nama' ? 'selected' : ''}>Urut: Nama</option>
+              <option value="tes" ${adminUrut === 'tes' ? 'selected' : ''}>Urut: Paling banyak tes</option>
+              <option value="skor" ${adminUrut === 'skor' ? 'selected' : ''}>Urut: Skor terakhir</option>
+            </select>
+            <button type="button" onclick="unduhSiswaCsv()" class="h-11 px-4 rounded-xl border-2 border-bbtBlue text-bbtBlue hover:bg-bbtBlueLight font-bold text-sm flex items-center justify-center gap-2 cursor-pointer"><i class="fa-solid fa-download"></i> CSV</button>
+          </div>
+          <p id="adminSiswaCount" class="text-[11px] font-bold text-slateText"></p>
+        </div>
+        <div id="adminSiswaList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>`;
+      document.getElementById('adminCari').addEventListener('input', e => { adminCari = e.target.value; isiDaftarSiswa(); });
+      document.getElementById('adminUrut').addEventListener('change', e => { adminUrut = e.target.value; isiDaftarSiswa(); });
+      isiDaftarSiswa();
+    }
+
+    function isiDaftarSiswa() {
+      const list = adminSiswaTersaring();
+      document.getElementById('adminSiswaCount').innerText = `${list.length} dari ${adminSiswaData.length} siswa`;
+      const box = document.getElementById('adminSiswaList');
+      if (!list.length) { box.innerHTML = '<p class="md:col-span-2 bg-white rounded-3xl border border-slateSubtle p-8 text-center text-sm font-semibold text-slateText">Tidak ada siswa yang cocok.</p>'; return; }
+      box.innerHTML = '';
+      list.slice(0, 200).forEach(s => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'text-left bg-white rounded-2xl border border-slateSubtle hover:border-bbtBlue shadow-card p-4 cursor-pointer transition';
+        const skorCls = s.skorTerakhir == null ? 'text-slateText' : (s.skorTerakhir >= 70 ? 'text-teal-600' : (s.skorTerakhir >= 50 ? 'text-amber-600' : 'text-red-600'));
+        b.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-extrabold text-navyDark truncate">${escapeHtml(s.nama || s.email)}</p>
+              <p class="text-[11px] font-semibold text-slateText truncate">${escapeHtml([s.kelas, s.asalSekolah].filter(Boolean).join(' • ') || '-')}</p>
+              <p class="text-[11px] font-semibold text-slateText truncate">${escapeHtml([s.univ1, s.jurusan1].filter(Boolean).join(' - ') || 'Target belum diisi')}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-black text-lg leading-none ${skorCls}">${s.skorTerakhir == null ? '-' : s.skorTerakhir}</p>
+              <p class="text-[10px] font-bold text-slateText mt-1">${s.jumlahTes} tes</p>
+            </div>
+          </div>`;
+        b.onclick = () => bukaDetailSiswa(s);
+        box.appendChild(b);
+      });
+      if (list.length > 200) box.insertAdjacentHTML('beforeend', '<p class="md:col-span-2 text-center text-[11px] font-bold text-slateText py-2">Menampilkan 200 pertama. Gunakan pencarian untuk menyaring, atau unduh CSV untuk semuanya.</p>');
+    }
+
+    function csvSel(v) {
+      let s = String(v == null ? '' : v);
+      if (/^[=+\-@]/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+
+    function unduhSiswaCsv() {
+      const kolom = [['Nama', 'nama'], ['Email', 'email'], ['Kelas', 'kelas'], ['Asal Sekolah', 'asalSekolah'], ['No WhatsApp', 'noWa'], ['Jenis Kelamin', 'jenisKelamin'], ['Kampus 1', 'univ1'], ['Jurusan 1', 'jurusan1'], ['Kampus 2', 'univ2'], ['Jurusan 2', 'jurusan2'], ['Terdaftar', 'daftar'], ['Jumlah Tes', 'jumlahTes'], ['Skor Terakhir', 'skorTerakhir'], ['Tes Terakhir', 'terakhir']];
+      const baris = [kolom.map(k => csvSel(k[0])).join(',')].concat(adminSiswaTersaring().map(s => kolom.map(k => csvSel(k[1] === 'noWa' ? tampilWa(s.noWa) : s[k[1]])).join(',')));
+      const blob = new Blob(['﻿' + baris.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'siswa-lockin-edu.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    async function bukaDetailSiswa(s) {
+      document.getElementById('adminDetailNama').innerText = s.nama || s.email;
+      const wa = tampilWa(s.noWa);
+      const waDigits = String(s.noWa || '').replace(/\D/g, '');
+      const info = (ikon, teks) => teks ? `<p class="flex items-start gap-2.5 text-xs font-semibold text-navyDark"><i class="fa-solid ${ikon} w-4 text-center text-slateText mt-0.5"></i><span class="min-w-0 break-words">${escapeHtml(teks)}</span></p>` : '';
+      const body = document.getElementById('adminDetailBody');
+      body.innerHTML = `
+        <div class="rounded-2xl bg-creamWhite border border-slateSubtle p-3.5 space-y-1.5">
+          ${info('fa-envelope', s.email)}
+          ${wa ? `<p class="flex items-start gap-2.5 text-xs font-semibold text-navyDark"><i class="fa-brands fa-whatsapp w-4 text-center text-teal-600 mt-0.5"></i><a href="https://wa.me/${waDigits}" target="_blank" rel="noopener noreferrer" class="text-bbtBlue underline">${escapeHtml(wa)}</a></p>` : ''}
+          ${info('fa-venus-mars', s.jenisKelamin)}
+          ${info('fa-school', [s.kelas, s.asalSekolah].filter(Boolean).join(' • '))}
+          ${info('fa-bullseye', [s.univ1, s.jurusan1].filter(Boolean).join(' - '))}
+          ${info('fa-bullseye', [s.univ2, s.jurusan2].filter(Boolean).join(' - '))}
+          ${info('fa-calendar', s.daftar ? 'Terdaftar ' + s.daftar : '')}
+        </div>
+        <div id="adminRiwayat"><p class="text-xs font-bold text-bbtBlue"><i class="fa-solid fa-spinner animate-spin mr-2"></i>Memuat riwayat tes...</p></div>`;
+      document.getElementById('adminDetailModal').classList.remove('hidden');
+      try {
+        const r = await api('adminRiwayat', { email: s.email });
+        if (r.status === 'forbidden') { closeAdminDetail(); return adminDitolak(); }
+        if (r.status !== 'success') throw new Error('gagal');
+        const el = document.getElementById('adminRiwayat');
+        if (!el) return;
+        const h = r.history || [];
+        el.innerHTML = `<p class="text-xs font-extrabold text-bbtBlue uppercase tracking-wider mb-2">Riwayat tes (${h.length})</p>` + (h.length ? h.map(x => `
+          <div class="flex items-center justify-between gap-3 py-2.5 border-b border-slateSubtle last:border-0">
+            <div class="min-w-0"><p class="text-xs font-extrabold text-navyDark leading-snug">${escapeHtml(x.subtes)}</p>
+            <p class="text-[11px] font-semibold text-slateText">${escapeHtml(x.kategori)} • ${escapeHtml(x.waktu)} • ${x.benar}/${x.total} benar • ${escapeHtml(x.waktuPengerjaan)}</p></div>
+            <span class="shrink-0 font-black text-base ${x.skor >= 70 ? 'text-teal-600' : (x.skor >= 50 ? 'text-amber-600' : 'text-red-600')}">${x.skor}</span>
+          </div>`).join('') : '<p class="text-xs font-semibold text-slateText">Belum ada tes yang diselesaikan.</p>');
+      } catch (e) {
+        const el = document.getElementById('adminRiwayat');
+        if (el) el.innerHTML = '<p class="text-xs font-bold text-red-600">Riwayat belum bisa dimuat. Tutup lalu buka lagi.</p>';
+      }
+    }
+
+    function closeAdminDetail() {
+      const m = document.getElementById('adminDetailModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    function renderAdminLaporan() {
+      const statuses = ['Semua', 'Baru', 'Diproses', 'Selesai', 'Ditolak'];
+      const hitung = s => s === 'Semua' ? adminLaporanData.length : adminLaporanData.filter(l => l.status === s).length;
+      const baru = hitung('Baru');
+      const badge = document.getElementById('atabLaporanBadge');
+      if (badge) { badge.innerText = baru; badge.classList.toggle('hidden', !baru); }
+      const list = adminLaporanData.filter(l => adminLaporanFilter === 'Semua' || l.status === adminLaporanFilter);
+      const warna = { Baru: 'bg-red-100 text-red-700', Diproses: 'bg-bbtGoldLight text-amber-700', Selesai: 'bg-bbtTealLight text-teal-800', Ditolak: 'bg-slateLight text-slateText' };
+      document.getElementById('adminBody').innerHTML = `
+        <div class="flex flex-wrap gap-2">${statuses.map(s => `<button type="button" onclick="adminLaporanFilter='${s}'; renderAdminLaporan()" class="h-10 px-3.5 rounded-xl text-xs font-extrabold cursor-pointer border-2 ${adminLaporanFilter === s ? 'bg-bbtBlue border-bbtBlue text-white' : 'bg-white border-slateSubtle text-slateText hover:border-bbtBlue/50'}">${s} <span class="opacity-80">${hitung(s)}</span></button>`).join('')}</div>
+        ${list.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${list.map(l => `
+          <div class="bg-white rounded-2xl border border-slateSubtle shadow-card p-4 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <p class="text-sm font-extrabold text-navyDark leading-snug">${escapeHtml(l.alasan)}</p>
+              <span class="shrink-0 rounded-lg px-2 py-1 text-[10px] font-extrabold ${warna[l.status] || warna.Ditolak}">${escapeHtml(l.status)}</span>
+            </div>
+            <p class="text-[11px] font-bold text-bbtBlue">${escapeHtml(l.soalId)} • ${escapeHtml(l.paket || '-')} • ${escapeHtml(l.konteks || '')}</p>
+            ${l.pertanyaan ? `<p class="text-xs font-medium text-slateText leading-relaxed bg-creamWhite rounded-xl px-3 py-2 border border-slateSubtle">${escapeHtml(l.pertanyaan)}${l.pertanyaan.length >= 140 ? '...' : ''}</p>` : ''}
+            ${l.catatan ? `<p class="text-xs font-semibold text-navyDark"><i class="fa-regular fa-comment mr-1.5 text-slateText"></i>${escapeHtml(l.catatan)}</p>` : ''}
+            ${l.catatanAdmin ? `<p class="text-xs font-semibold text-teal-800 bg-bbtTealLight rounded-xl px-3 py-2">Catatan admin: ${escapeHtml(l.catatanAdmin)}</p>` : ''}
+            <p class="text-[11px] font-semibold text-slateText">${escapeHtml(l.siswa)} • ${escapeHtml(l.waktu)}</p>
+          </div>`).join('')}</div>` : '<p class="bg-white rounded-3xl border border-slateSubtle p-8 text-center text-sm font-semibold text-slateText">Belum ada laporan di kategori ini.</p>'}
+        <p class="text-[11px] font-semibold text-slateText text-center">Status dan catatan admin diubah langsung di sheet <b>LaporanSoal</b>.</p>`;
     }
 
     // ===== Lapor soal =====
