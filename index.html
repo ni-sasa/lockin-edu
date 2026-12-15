@@ -90,7 +90,7 @@
 
       <div id="userBadge" class="hidden flex items-center gap-2 shrink-0">
         <button type="button" id="btnAdmin" onclick="openAdmin()" class="hidden h-11 px-3.5 rounded-full bg-navyDark text-white hover:bg-slateBlue text-xs font-extrabold items-center gap-2 cursor-pointer transition">
-          <i class="fa-solid fa-user-shield"></i><span class="hidden sm:inline">Admin</span>
+          <i class="fa-solid fa-user-shield"></i><span id="btnAdminLabel" class="hidden sm:inline">Admin</span>
         </button>
         <button type="button" onclick="openProfileModal()" aria-label="Profil saya" class="flex items-center gap-2 bg-slateLight hover:bg-bbtBlueLight pl-1.5 pr-1.5 sm:pr-3.5 py-1.5 rounded-full border border-slateSubtle transition cursor-pointer">
           <span id="navAvatar" class="w-8 h-8 rounded-full bg-bbtBlue text-white flex items-center justify-center text-sm font-extrabold">S</span>
@@ -875,12 +875,12 @@
       <div class="flex items-center gap-3">
         <button type="button" onclick="closeAdmin()" aria-label="Kembali" class="w-11 h-11 rounded-xl bg-white border border-slateSubtle hover:border-bbtBlue text-navyDark flex items-center justify-center shrink-0 cursor-pointer"><i class="fa-solid fa-chevron-left"></i></button>
         <div class="min-w-0">
-          <h2 class="font-poppins font-black text-lg text-navyDark leading-tight">Panel Admin</h2>
-          <p class="text-[11px] font-semibold text-slateText">Hanya melihat data. Perubahan dilakukan langsung di spreadsheet.</p>
+          <h2 id="adminJudul" class="font-poppins font-black text-lg text-navyDark leading-tight">Panel Admin</h2>
+          <p id="adminSubjudul" class="text-[11px] font-semibold text-slateText">Hanya melihat data. Perubahan dilakukan langsung di spreadsheet.</p>
         </div>
         <button type="button" onclick="muatAdminTab(adminTabAktif, true)" aria-label="Muat ulang" title="Muat ulang" class="ml-auto w-11 h-11 rounded-xl bg-white border border-slateSubtle hover:border-bbtBlue text-bbtBlue flex items-center justify-center shrink-0 cursor-pointer"><i class="fa-solid fa-rotate"></i></button>
       </div>
-      <div class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slateSubtle" role="tablist">
+      <div id="adminTabs" class="grid grid-cols-3 gap-1.5 bg-white p-1.5 rounded-2xl border border-slateSubtle" role="tablist">
         <button type="button" data-atab="ringkasan" onclick="muatAdminTab('ringkasan')" class="atab-btn h-11 rounded-xl text-xs font-extrabold cursor-pointer">Ringkasan</button>
         <button type="button" data-atab="siswa" onclick="muatAdminTab('siswa')" class="atab-btn h-11 rounded-xl text-xs font-extrabold cursor-pointer">Siswa</button>
         <button type="button" data-atab="laporan" onclick="muatAdminTab('laporan')" class="atab-btn h-11 rounded-xl text-xs font-extrabold cursor-pointer">Laporan Soal <span id="atabLaporanBadge" class="hidden ml-1 bg-red-500 text-white rounded-full px-1.5 py-0.5 text-[10px]"></span></button>
@@ -1508,7 +1508,12 @@
       const adm = document.getElementById('adminSection');
       if (adm) adm.classList.add('hidden');
       const btnAdm = document.getElementById('btnAdmin');
-      if (btnAdm) { btnAdm.classList.toggle('hidden', currentUser.role !== 'admin'); btnAdm.classList.toggle('flex', currentUser.role === 'admin'); }
+      if (btnAdm) {
+        const staf = isStaf();
+        btnAdm.classList.toggle('hidden', !staf); btnAdm.classList.toggle('flex', staf);
+        const lbl = document.getElementById('btnAdminLabel');
+        if (lbl) lbl.innerText = isTutor() ? 'Tutor' : 'Admin';
+      }
 
       document.getElementById('navUserName').innerText = currentUser.nama || "Siswa";
       document.getElementById('navAvatar').innerText = String(currentUser.nama || "S").trim().charAt(0).toUpperCase() || "S";
@@ -2177,15 +2182,26 @@
     let adminCari = '';
     let adminUrut = 'nama';
 
+    // Tutor hanya mendapat tab Siswa, dan server hanya mengirim siswa binaannya.
+    function isTutor() { return !!currentUser && currentUser.role === 'tutor'; }
+    function isStaf() { return !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'tutor'); }
+
     function openAdmin() {
-      if (!currentUser || currentUser.role !== 'admin') return;
+      if (!isStaf()) return;
       ['dashboardSection', 'quizSection', 'resultSection', 'authSection', 'profileSection'].forEach(i => {
         const e = document.getElementById(i); if (e) e.classList.add('hidden');
       });
       document.getElementById('adminSection').classList.remove('hidden');
+      const tutor = isTutor();
+      document.getElementById('adminJudul').innerText = tutor ? 'Panel Tutor' : 'Panel Admin';
+      document.getElementById('adminSubjudul').innerText = tutor
+        ? 'Siswa binaanmu beserta nilai dan riwayat tesnya. Hanya melihat data.'
+        : 'Hanya melihat data. Perubahan dilakukan langsung di spreadsheet.';
+      document.getElementById('adminTabs').classList.toggle('hidden', tutor);
       setFocusMode(false);
       window.scrollTo({ top: 0, behavior: 'auto' });
-      muatAdminTab('ringkasan');
+      if (tutor) adminSiswaData = [];
+      muatAdminTab(tutor ? 'siswa' : 'ringkasan');
     }
 
     function closeAdmin() {
@@ -2196,7 +2212,7 @@
     function adminDitolak() {
       if (currentUser) currentUser.role = 'siswa';
       try { localStorage.setItem('lockin_user', JSON.stringify(currentUser)); } catch (e) {}
-      showToast('Akses admin tidak diizinkan untuk akun ini.');
+      showToast('Akses panel ini tidak diizinkan untuk akun ini.');
       closeAdmin();
     }
 
@@ -2218,6 +2234,7 @@
     }
 
     async function muatAdminTab(tab, paksa) {
+      if (isTutor()) tab = 'siswa';
       setAdminTabUI(tab);
       adminLoading();
       try {
@@ -2287,7 +2304,7 @@
 
     function adminSiswaTersaring() {
       const q = adminCari.trim().toLowerCase();
-      let list = adminSiswaData.filter(s => !q || [s.nama, s.email, s.asalSekolah, s.kelas, s.univ1, s.jurusan1, s.noWa].join(' ').toLowerCase().includes(q));
+      let list = adminSiswaData.filter(s => !q || [s.nama, s.email, s.asalSekolah, s.kelas, s.univ1, s.jurusan1, s.noWa, s.tutor].join(' ').toLowerCase().includes(q));
       const cmp = {
         nama: (a, b) => String(a.nama).localeCompare(String(b.nama), 'id'),
         tes: (a, b) => b.jumlahTes - a.jumlahTes,
@@ -2356,7 +2373,7 @@
     }
 
     function unduhSiswaCsv() {
-      const kolom = [['Nama', 'nama'], ['Email', 'email'], ['Kelas', 'kelas'], ['Asal Sekolah', 'asalSekolah'], ['No WhatsApp', 'noWa'], ['Jenis Kelamin', 'jenisKelamin'], ['Kampus 1', 'univ1'], ['Jurusan 1', 'jurusan1'], ['Kampus 2', 'univ2'], ['Jurusan 2', 'jurusan2'], ['Terdaftar', 'daftar'], ['Jumlah Tes', 'jumlahTes'], ['Skor Terakhir', 'skorTerakhir'], ['Tes Terakhir', 'terakhir']];
+      const kolom = [['Nama', 'nama'], ['Email', 'email'], ['Kelas', 'kelas'], ['Asal Sekolah', 'asalSekolah'], ['No WhatsApp', 'noWa'], ['Jenis Kelamin', 'jenisKelamin'], ['Kampus 1', 'univ1'], ['Jurusan 1', 'jurusan1'], ['Kampus 2', 'univ2'], ['Jurusan 2', 'jurusan2'], ['Terdaftar', 'daftar'], ['Jumlah Tes', 'jumlahTes'], ['Skor Terakhir', 'skorTerakhir'], ['Tes Terakhir', 'terakhir']].concat(isTutor() ? [] : [['Tutor', 'tutor']]);
       const baris = [kolom.map(k => csvSel(k[0])).join(',')].concat(adminSiswaTersaring().map(s => kolom.map(k => csvSel(k[1] === 'noWa' ? tampilWa(s.noWa) : s[k[1]])).join(',')));
       const blob = new Blob(['﻿' + baris.join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
@@ -2381,6 +2398,7 @@
           ${info('fa-bullseye', [s.univ1, s.jurusan1].filter(Boolean).join(' - '))}
           ${info('fa-bullseye', [s.univ2, s.jurusan2].filter(Boolean).join(' - '))}
           ${info('fa-calendar', s.daftar ? 'Terdaftar ' + s.daftar : '')}
+          ${isTutor() ? '' : info('fa-chalkboard-user', 'Tutor: ' + (s.tutor || 'belum ditentukan'))}
         </div>
         <div id="adminRiwayat"><p class="text-xs font-bold text-bbtBlue"><i class="fa-solid fa-spinner animate-spin mr-2"></i>Memuat riwayat tes...</p></div>`;
       document.getElementById('adminDetailModal').classList.remove('hidden');
